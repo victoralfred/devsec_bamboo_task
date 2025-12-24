@@ -178,6 +178,9 @@
                         <Import-Package>
                             org.springframework.osgi.*;resolution:="optional",
                             org.eclipse.gemini.blueprint.*;resolution:="optional",
+                            com.github.luben.zstd.*;resolution:="optional",
+                            org.brotli.dec.*;resolution:="optional",
+                            org.tukaani.xz.*;resolution:="optional",
                             *,
                         </Import-Package>
                         <Spring-Context>*</Spring-Context>
