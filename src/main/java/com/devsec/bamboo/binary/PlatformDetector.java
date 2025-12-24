@@ -1,9 +1,12 @@
 package com.devsec.bamboo.binary;
 
+import org.springframework.stereotype.Component;
+
 /**
  * Detects the current operating system and architecture.
  * Used to determine which DevSec binary to download.
  */
+@Component
 public class PlatformDetector {
 
     public enum OS {

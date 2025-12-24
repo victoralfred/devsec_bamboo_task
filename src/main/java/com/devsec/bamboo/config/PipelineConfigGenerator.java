@@ -1,18 +1,20 @@
 package com.devsec.bamboo.config;
 
-import org.yaml.snakeyaml.DumperOptions;
-import org.yaml.snakeyaml.Yaml;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import org.springframework.stereotype.Component;
+import org.yaml.snakeyaml.DumperOptions;
+import org.yaml.snakeyaml.Yaml;
+
 /**
  * Generates DevSec pipeline YAML configuration from user selections.
  * This class builds valid devsec.yml content that the DevSec CLI can parse.
  */
+@Component
 public class PipelineConfigGenerator {
 
     private static final String PIPELINE_NAME = "bamboo-security-pipeline";
