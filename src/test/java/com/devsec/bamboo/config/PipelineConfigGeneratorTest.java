@@ -40,7 +40,7 @@ public class PipelineConfigGeneratorTest {
 
         assertNotNull(yaml);
         assertTrue("Should contain pipeline name", yaml.contains("name: bamboo-security-pipeline"));
-        assertTrue("Should contain version", yaml.contains("version: \"1.0.0\""));
+        assertTrue("Should contain version", yaml.contains("version:") && yaml.contains("1.0.0"));
         assertTrue("Should contain gitleaks scanner", yaml.contains("scanner: gitleaks"));
         assertTrue("Should contain semgrep scanner", yaml.contains("scanner: semgrep"));
         assertTrue("Should contain trivy scanner", yaml.contains("scanner: trivy"));

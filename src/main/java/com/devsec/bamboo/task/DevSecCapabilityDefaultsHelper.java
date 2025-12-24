@@ -1,10 +1,8 @@
 package com.devsec.bamboo.task;
 
 import com.atlassian.bamboo.v2.build.agent.capability.CapabilityDefaultsHelper;
+import com.atlassian.bamboo.v2.build.agent.capability.CapabilitySet;
 import org.jetbrains.annotations.NotNull;
-
-import java.util.Map;
-import java.util.HashMap;
 
 /**
  * Provides default capability requirements for the DevSec task.
@@ -14,8 +12,8 @@ public class DevSecCapabilityDefaultsHelper implements CapabilityDefaultsHelper 
 
     @NotNull
     @Override
-    public Map<String, String> getDefaultCapabilities() {
+    public CapabilitySet addDefaultCapabilities(@NotNull CapabilitySet capabilitySet) {
         // No required capabilities since we auto-download the binary
-        return new HashMap<>();
+        return capabilitySet;
     }
 }

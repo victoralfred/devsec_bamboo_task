@@ -18,9 +18,10 @@
     <packaging>atlassian-plugin</packaging>
 
     <properties>
-        <bamboo.version>12.1.0</bamboo.version>
-        <bamboo.data.version>12.1.0</bamboo.data.version>
-        <amps.version>9.3.0</amps.version>
+        <!-- Using Bamboo 9.6.x for Java 17 compatibility (Bamboo 12.x requires Java 21) -->
+        <bamboo.version>9.6.4</bamboo.version>
+        <bamboo.data.version>9.6.4</bamboo.data.version>
+        <amps.version>8.14.3</amps.version>
         <plugin.testrunner.version>2.0.9</plugin.testrunner.version>
         <atlassian.spring.scanner.version>2.2.4</atlassian.spring.scanner.version>
         <atlassian.plugin.key>${project.groupId}.${project.artifactId}</atlassian.plugin.key>
@@ -59,7 +60,6 @@
             <groupId>org.yaml</groupId>
             <artifactId>snakeyaml</artifactId>
             <version>${snakeyaml.version}</version>
-            <scope>provided</scope>
         </dependency>
 
         <!-- JSON Processing -->
@@ -83,7 +83,17 @@
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-compress</artifactId>
             <version>1.26.0</version>
-            <scope>provided</scope>
+            <exclusions>
+                <!-- Exclude platform-provided dependencies -->
+                <exclusion>
+                    <groupId>org.apache.commons</groupId>
+                    <artifactId>commons-lang3</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>commons-io</groupId>
+                    <artifactId>commons-io</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
 
         <!-- Testing -->
@@ -109,6 +119,7 @@
 
     <dependencyManagement>
         <dependencies>
+            <!-- Force JAXB versions from Maven Central (HTTPS) to avoid HTTP repository issues -->
             <dependency>
                 <groupId>javax.xml.bind</groupId>
                 <artifactId>jaxb-api</artifactId>
@@ -123,6 +134,27 @@
                 <groupId>com.sun.xml.bind</groupId>
                 <artifactId>jaxb-impl</artifactId>
                 <version>2.3.1</version>
+            </dependency>
+            <!-- Force versions available on HTTPS repositories -->
+            <dependency>
+                <groupId>com.sun.istack</groupId>
+                <artifactId>istack-commons-runtime</artifactId>
+                <version>3.0.11</version>
+            </dependency>
+            <dependency>
+                <groupId>com.sun.xml.fastinfoset</groupId>
+                <artifactId>FastInfoset</artifactId>
+                <version>1.2.18</version>
+            </dependency>
+            <dependency>
+                <groupId>org.glassfish.jaxb</groupId>
+                <artifactId>jaxb-runtime</artifactId>
+                <version>2.3.3</version>
+            </dependency>
+            <dependency>
+                <groupId>org.glassfish.jaxb</groupId>
+                <artifactId>txw2</artifactId>
+                <version>2.3.3</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

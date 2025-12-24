@@ -174,7 +174,7 @@ public class DevSecTask implements TaskType {
                 .command(command)
                 .workingDirectory(workingDir.toFile());
 
-        com.atlassian.bamboo.process.ExternalProcess process =
+        com.atlassian.utils.process.ExternalProcess process =
                 processService.executeExternalProcess(taskContext, builder);
 
         return process.getHandler().getExitCode();
