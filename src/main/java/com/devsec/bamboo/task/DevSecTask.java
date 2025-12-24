@@ -1,0 +1,230 @@
+package com.devsec.bamboo.task;
+
+import com.atlassian.bamboo.build.logger.BuildLogger;
+import com.atlassian.bamboo.process.ExternalProcessBuilder;
+import com.atlassian.bamboo.process.ProcessService;
+import com.atlassian.bamboo.task.*;
+import com.atlassian.bamboo.v2.build.agent.capability.CapabilityContext;
+import com.atlassian.plugin.spring.scanner.annotation.imports.ComponentImport;
+import com.devsec.bamboo.binary.DevSecBinaryManager;
+import com.devsec.bamboo.config.DevSecConfiguration;
+import com.devsec.bamboo.config.PipelineConfigGenerator;
+import com.devsec.bamboo.exception.BinaryNotFoundException;
+import org.jetbrains.annotations.NotNull;
+
+import javax.inject.Inject;
+import javax.inject.Named;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * DevSec security scan task implementation.
+ * Executes the DevSec security pipeline during Bamboo builds.
+ */
+@Named
+public class DevSecTask implements TaskType {
+
+    private static final String PIPELINE_CONFIG_FILE = ".devsec-bamboo.yml";
+
+    private final ProcessService processService;
+    private final DevSecBinaryManager binaryManager;
+    private final PipelineConfigGenerator configGenerator;
+
+    @Inject
+    public DevSecTask(@ComponentImport ProcessService processService,
+                      DevSecBinaryManager binaryManager,
+                      PipelineConfigGenerator configGenerator) {
+        this.processService = processService;
+        this.binaryManager = binaryManager;
+        this.configGenerator = configGenerator;
+    }
+
+    @NotNull
+    @Override
+    public TaskResult execute(@NotNull TaskContext taskContext) throws TaskException {
+        BuildLogger buildLogger = taskContext.getBuildLogger();
+        Map<String, String> config = taskContext.getConfigurationMap();
+        Path workingDir = taskContext.getWorkingDirectory().toPath();
+
+        buildLogger.addBuildLogEntry("========================================");
+        buildLogger.addBuildLogEntry("DevSec Security Scan");
+        buildLogger.addBuildLogEntry("========================================");
+
+        try {
+            // 1. Build configuration from task config
+            DevSecConfiguration devSecConfig = buildConfiguration(config);
+
+            // 2. Validate configuration
+            List<String> validationErrors = configGenerator.validate(devSecConfig);
+            if (!validationErrors.isEmpty()) {
+                for (String error : validationErrors) {
+                    buildLogger.addErrorLogEntry("[DevSec] Configuration error: " + error);
+                }
+                return TaskResultBuilder.newBuilder(taskContext)
+                        .failedWithError()
+                        .build();
+            }
+
+            // 3. Resolve binary
+            buildLogger.addBuildLogEntry("Resolving DevSec binary...");
+            Path binary;
+            try {
+                binary = binaryManager.resolveBinary(
+                        config.get(DevSecTaskConfigurator.CFG_BINARY_PATH),
+                        config.get(DevSecTaskConfigurator.CFG_DEVSEC_VERSION)
+                );
+                buildLogger.addBuildLogEntry("Using DevSec binary: " + binary);
+            } catch (BinaryNotFoundException e) {
+                buildLogger.addErrorLogEntry("[DevSec] " + e.getUserMessage());
+                throw new TaskException("DevSec binary not found", e);
+            }
+
+            // 4. Generate pipeline configuration
+            buildLogger.addBuildLogEntry("Generating pipeline configuration...");
+            String yamlContent = configGenerator.generate(devSecConfig);
+            Path pipelineFile = workingDir.resolve(PIPELINE_CONFIG_FILE);
+            Files.writeString(pipelineFile, yamlContent);
+
+            buildLogger.addBuildLogEntry("Pipeline configuration:");
+            buildLogger.addBuildLogEntry("----------------------------------------");
+            for (String line : yamlContent.split("\n")) {
+                buildLogger.addBuildLogEntry("  " + line);
+            }
+            buildLogger.addBuildLogEntry("----------------------------------------");
+
+            // 5. Validate pipeline (dry run)
+            buildLogger.addBuildLogEntry("Validating pipeline...");
+            int validateExitCode = executeCommand(taskContext, buildLogger, Arrays.asList(
+                    binary.toString(),
+                    "pipeline", "validate",
+                    pipelineFile.toString()
+            ), workingDir);
+
+            if (validateExitCode != 0) {
+                buildLogger.addErrorLogEntry("[DevSec] Pipeline validation failed");
+                return TaskResultBuilder.newBuilder(taskContext)
+                        .failed()
+                        .build();
+            }
+            buildLogger.addBuildLogEntry("Pipeline validation passed");
+
+            // 6. Execute pipeline
+            buildLogger.addBuildLogEntry("Executing security pipeline...");
+            int runExitCode = executeCommand(taskContext, buildLogger, Arrays.asList(
+                    binary.toString(),
+                    "pipeline", "run",
+                    pipelineFile.toString(),
+                    workingDir.toString()
+            ), workingDir);
+
+            // 7. Process results
+            if (runExitCode == 0) {
+                buildLogger.addBuildLogEntry("========================================");
+                buildLogger.addBuildLogEntry("Security scan completed successfully");
+                buildLogger.addBuildLogEntry("========================================");
+
+                // Check for report file
+                if (devSecConfig.isReportEnabled()) {
+                    Path reportPath = workingDir.resolve(devSecConfig.getReportOutput());
+                    if (Files.exists(reportPath)) {
+                        buildLogger.addBuildLogEntry("Report generated: " + reportPath.getFileName());
+                    }
+                }
+
+                return TaskResultBuilder.newBuilder(taskContext)
+                        .success()
+                        .build();
+            } else {
+                buildLogger.addErrorLogEntry("========================================");
+                buildLogger.addErrorLogEntry("Security scan failed with exit code: " + runExitCode);
+                buildLogger.addErrorLogEntry("========================================");
+
+                // Still check if report was generated even on failure
+                if (devSecConfig.isReportEnabled()) {
+                    Path reportPath = workingDir.resolve(devSecConfig.getReportOutput());
+                    if (Files.exists(reportPath)) {
+                        buildLogger.addBuildLogEntry("Report generated despite failure: " + reportPath.getFileName());
+                    }
+                }
+
+                return TaskResultBuilder.newBuilder(taskContext)
+                        .failed()
+                        .build();
+            }
+
+        } catch (IOException e) {
+            buildLogger.addErrorLogEntry("[DevSec] IO error: " + e.getMessage());
+            throw new TaskException("Failed to execute DevSec", e);
+        } catch (Exception e) {
+            buildLogger.addErrorLogEntry("[DevSec] Unexpected error: " + e.getMessage());
+            throw new TaskException("DevSec execution failed", e);
+        }
+    }
+
+    /**
+     * Executes a command and returns the exit code.
+     */
+    private int executeCommand(TaskContext taskContext, BuildLogger buildLogger,
+                                List<String> command, Path workingDir) {
+        ExternalProcessBuilder builder = new ExternalProcessBuilder()
+                .command(command)
+                .workingDirectory(workingDir.toFile());
+
+        com.atlassian.bamboo.process.ExternalProcess process =
+                processService.executeExternalProcess(taskContext, builder);
+
+        return process.getHandler().getExitCode();
+    }
+
+    /**
+     * Builds DevSecConfiguration from task configuration map.
+     */
+    private DevSecConfiguration buildConfiguration(Map<String, String> config) {
+        return DevSecConfiguration.builder()
+                .gitleaksEnabled(Boolean.parseBoolean(
+                        config.getOrDefault(DevSecTaskConfigurator.CFG_GITLEAKS_ENABLED, "true")))
+                .semgrepEnabled(Boolean.parseBoolean(
+                        config.getOrDefault(DevSecTaskConfigurator.CFG_SEMGREP_ENABLED, "true")))
+                .trivyEnabled(Boolean.parseBoolean(
+                        config.getOrDefault(DevSecTaskConfigurator.CFG_TRIVY_ENABLED, "true")))
+                .osvEnabled(Boolean.parseBoolean(
+                        config.getOrDefault(DevSecTaskConfigurator.CFG_OSV_ENABLED, "false")))
+                .policyEnabled(Boolean.parseBoolean(
+                        config.getOrDefault(DevSecTaskConfigurator.CFG_POLICY_ENABLED, "true")))
+                .failOnSeverity(
+                        config.getOrDefault(DevSecTaskConfigurator.CFG_FAIL_ON_SEVERITY, "high"))
+                .complianceEnabled(Boolean.parseBoolean(
+                        config.getOrDefault(DevSecTaskConfigurator.CFG_COMPLIANCE_ENABLED, "false")))
+                .complianceFrameworks(parseFrameworks(
+                        config.getOrDefault(DevSecTaskConfigurator.CFG_COMPLIANCE_FRAMEWORKS, "")))
+                .reportEnabled(Boolean.parseBoolean(
+                        config.getOrDefault(DevSecTaskConfigurator.CFG_REPORT_ENABLED, "true")))
+                .reportFormat(
+                        config.getOrDefault(DevSecTaskConfigurator.CFG_REPORT_FORMAT, "markdown"))
+                .reportOutput(
+                        config.getOrDefault(DevSecTaskConfigurator.CFG_REPORT_OUTPUT, "security-report.md"))
+                .pipelineTimeout(
+                        config.getOrDefault(DevSecTaskConfigurator.CFG_TIMEOUT, "30m"))
+                .failFast(Boolean.parseBoolean(
+                        config.getOrDefault(DevSecTaskConfigurator.CFG_FAIL_FAST, "true")))
+                .devsecVersion(
+                        config.getOrDefault(DevSecTaskConfigurator.CFG_DEVSEC_VERSION, "latest"))
+                .binaryPath(
+                        config.getOrDefault(DevSecTaskConfigurator.CFG_BINARY_PATH, ""))
+                .build();
+    }
+
+    /**
+     * Parses comma-separated frameworks string into a list.
+     */
+    private List<String> parseFrameworks(String frameworksStr) {
+        if (frameworksStr == null || frameworksStr.trim().isEmpty()) {
+            return List.of();
+        }
+        return Arrays.asList(frameworksStr.split(","));
+    }
+}
