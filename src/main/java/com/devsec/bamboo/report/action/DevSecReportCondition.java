@@ -35,17 +35,30 @@ public class DevSecReportCondition implements Condition {
     @Override
     public boolean shouldDisplay(Map<String, Object> context) {
         try {
+            log.info("DevSecReportCondition.shouldDisplay called");
+            log.info("Context keys: {}", context.keySet());
+
             // Try to get ResultsSummary directly from context
             ResultsSummary resultsSummary = (ResultsSummary) context.get("resultsSummary");
 
             if (resultsSummary != null) {
-                return reportStorage.hasReport(resultsSummary);
+                log.info("Found resultsSummary in context: {}", resultsSummary.getPlanResultKey());
+                boolean hasReport = reportStorage.hasReport(resultsSummary);
+                log.info("hasReport result: {}", hasReport);
+                return hasReport;
+            } else {
+                log.warn("resultsSummary is null in context");
+                // Log available context entries for debugging
+                for (Map.Entry<String, Object> entry : context.entrySet()) {
+                    log.debug("Context entry: {} = {}", entry.getKey(),
+                            entry.getValue() != null ? entry.getValue().getClass().getName() : "null");
+                }
             }
 
             return false;
 
         } catch (Exception e) {
-            log.debug("Error checking for DevSec report condition", e);
+            log.error("Error checking for DevSec report condition", e);
             return false;
         }
     }

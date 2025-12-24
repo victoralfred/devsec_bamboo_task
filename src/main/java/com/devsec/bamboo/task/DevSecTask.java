@@ -138,11 +138,20 @@ public class DevSecTask implements TaskType {
 
                 // Check for report file and store it
                 if (devSecConfig.isReportEnabled()) {
+                    buildLogger.addBuildLogEntry("[DevSec] Report enabled, checking for report file...");
+                    buildLogger.addBuildLogEntry("[DevSec] Report format: " + devSecConfig.getReportFormat());
+                    buildLogger.addBuildLogEntry("[DevSec] Report output: " + devSecConfig.getReportOutput());
                     Path reportPath = workingDir.resolve(devSecConfig.getReportOutput());
+                    buildLogger.addBuildLogEntry("[DevSec] Full report path: " + reportPath.toAbsolutePath());
                     if (Files.exists(reportPath)) {
-                        buildLogger.addBuildLogEntry("Report generated: " + reportPath.getFileName());
+                        buildLogger.addBuildLogEntry("[DevSec] Report file found: " + reportPath.getFileName());
+                        buildLogger.addBuildLogEntry("[DevSec] Report file size: " + Files.size(reportPath) + " bytes");
                         storeSecurityReport(taskContext, buildLogger, reportPath, devSecConfig.getReportFormat());
+                    } else {
+                        buildLogger.addErrorLogEntry("[DevSec] Report file NOT found at: " + reportPath.toAbsolutePath());
                     }
+                } else {
+                    buildLogger.addBuildLogEntry("[DevSec] Report generation is disabled");
                 }
 
                 return TaskResultBuilder.newBuilder(taskContext)
@@ -245,10 +254,17 @@ public class DevSecTask implements TaskType {
     private void storeSecurityReport(TaskContext taskContext, BuildLogger buildLogger,
                                       Path reportPath, String format) {
         try {
+            buildLogger.addBuildLogEntry("[DevSec] Parsing report file with format: " + format);
             DevSecReport report = reportParser.parseFromFile(reportPath, format);
 
             if (report != null) {
+                buildLogger.addBuildLogEntry("[DevSec] Report parsed successfully");
+                buildLogger.addBuildLogEntry("[DevSec] Findings count: " + report.getFindings().size());
+                buildLogger.addBuildLogEntry("[DevSec] Scanners run: " + report.getScannersRun());
+
+                buildLogger.addBuildLogEntry("[DevSec] Storing report to build context...");
                 reportStorage.storeReport(taskContext.getBuildContext(), report);
+                buildLogger.addBuildLogEntry("[DevSec] Report stored successfully");
 
                 // Log summary
                 int total = report.getSummary().getTotal();
@@ -256,17 +272,22 @@ public class DevSecTask implements TaskType {
                 int high = report.getSummary().getHigh();
 
                 buildLogger.addBuildLogEntry(String.format(
-                        "Security findings: %d total (%d critical, %d high)",
+                        "[DevSec] Security findings: %d total (%d critical, %d high)",
                         total, critical, high));
 
                 if (report.hasFindings()) {
-                    buildLogger.addBuildLogEntry("View details in the Security tab of build results.");
+                    buildLogger.addBuildLogEntry("[DevSec] View details in the Security tab of build results.");
+                } else {
+                    buildLogger.addBuildLogEntry("[DevSec] No security findings detected.");
                 }
+            } else {
+                buildLogger.addErrorLogEntry("[DevSec] Report parser returned null - format may not be supported: " + format);
             }
         } catch (IOException e) {
             buildLogger.addErrorLogEntry("[DevSec] Failed to parse security report: " + e.getMessage());
         } catch (Exception e) {
             buildLogger.addErrorLogEntry("[DevSec] Error storing security report: " + e.getMessage());
+            e.printStackTrace();
         }
     }
 }
