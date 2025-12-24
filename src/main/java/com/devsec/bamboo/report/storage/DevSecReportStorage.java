@@ -37,6 +37,7 @@ public class DevSecReportStorage {
 
     /**
      * Stores a security report for a build context.
+     * Stores under both job-level and chain-level keys for accessibility.
      */
     public void storeReport(BuildContext buildContext, DevSecReport report) {
         if (buildContext == null) {
@@ -50,27 +51,55 @@ public class DevSecReportStorage {
 
         try {
             PlanResultKey planResultKey = buildContext.getPlanResultKey();
-            String bandanaKey = BANDANA_KEY_PREFIX + planResultKey.getKey();
             String reportJson = gson.toJson(report);
 
             log.info("Storing DevSec report for build: {} (JSON size: {} bytes)",
                     planResultKey, reportJson.length());
 
-            // Use global context for simplicity - data is keyed by build result key
-            bandanaManager.setValue(PlanAwareBandanaContext.GLOBAL_CONTEXT, bandanaKey, reportJson);
+            // Store with job-level key (e.g., DP-BT-JOB1-2)
+            String jobKey = BANDANA_KEY_PREFIX + planResultKey.getKey();
+            bandanaManager.setValue(PlanAwareBandanaContext.GLOBAL_CONTEXT, jobKey, reportJson);
+            log.info("Stored with job key: {}", jobKey);
+
+            // Also store with chain-level key (e.g., DP-BT-2)
+            // Extract chain key by removing the job part: PROJ-PLAN-JOB1-BUILD -> PROJ-PLAN-BUILD
+            String chainKey = extractChainKey(planResultKey.getKey());
+            if (chainKey != null && !chainKey.equals(planResultKey.getKey())) {
+                String chainBandanaKey = BANDANA_KEY_PREFIX + chainKey;
+                bandanaManager.setValue(PlanAwareBandanaContext.GLOBAL_CONTEXT, chainBandanaKey, reportJson);
+                log.info("Also stored with chain key: {}", chainBandanaKey);
+            }
 
             log.info("Successfully stored DevSec report to Bandana for build: {}", planResultKey);
 
-            // Verify storage
-            String stored = (String) bandanaManager.getValue(PlanAwareBandanaContext.GLOBAL_CONTEXT, bandanaKey);
-            if (stored != null) {
-                log.info("Verified: Report is in Bandana storage (size: {} bytes)", stored.length());
-            } else {
-                log.error("Verification failed: Report NOT found in Bandana after storing");
-            }
         } catch (Exception e) {
             log.error("Failed to store DevSec report for build: {}", buildContext.getPlanResultKey(), e);
         }
+    }
+
+    /**
+     * Extracts chain-level key from job-level key.
+     * e.g., "DP-BT-JOB1-2" -> "DP-BT-2"
+     */
+    private String extractChainKey(String jobKey) {
+        // Pattern: PROJECT-PLAN-JOBn-BUILD# or PROJECT-PLAN-BUILD#
+        // We need to detect if there's a JOB part and remove it
+        String[] parts = jobKey.split("-");
+        if (parts.length >= 4) {
+            // Check if third-to-last part looks like a job identifier (JOB1, JOB2, etc.)
+            String possibleJob = parts[parts.length - 2];
+            if (possibleJob.matches("(?i)JOB\\d+")) {
+                // Remove the job part: reconstruct as PROJECT-PLAN-BUILD#
+                StringBuilder chainKey = new StringBuilder();
+                for (int i = 0; i < parts.length - 2; i++) {
+                    if (i > 0) chainKey.append("-");
+                    chainKey.append(parts[i]);
+                }
+                chainKey.append("-").append(parts[parts.length - 1]);
+                return chainKey.toString();
+            }
+        }
+        return jobKey;
     }
 
     /**
