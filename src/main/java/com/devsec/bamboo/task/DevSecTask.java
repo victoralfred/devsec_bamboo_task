@@ -10,6 +10,9 @@ import com.devsec.bamboo.binary.DevSecBinaryManager;
 import com.devsec.bamboo.config.DevSecConfiguration;
 import com.devsec.bamboo.config.PipelineConfigGenerator;
 import com.devsec.bamboo.exception.BinaryNotFoundException;
+import com.devsec.bamboo.report.model.DevSecReport;
+import com.devsec.bamboo.report.parser.DevSecReportParser;
+import com.devsec.bamboo.report.storage.DevSecReportStorage;
 import org.jetbrains.annotations.NotNull;
 
 import javax.inject.Inject;
@@ -33,14 +36,20 @@ public class DevSecTask implements TaskType {
     private final ProcessService processService;
     private final DevSecBinaryManager binaryManager;
     private final PipelineConfigGenerator configGenerator;
+    private final DevSecReportParser reportParser;
+    private final DevSecReportStorage reportStorage;
 
     @Inject
     public DevSecTask(@ComponentImport ProcessService processService,
                       DevSecBinaryManager binaryManager,
-                      PipelineConfigGenerator configGenerator) {
+                      PipelineConfigGenerator configGenerator,
+                      DevSecReportParser reportParser,
+                      DevSecReportStorage reportStorage) {
         this.processService = processService;
         this.binaryManager = binaryManager;
         this.configGenerator = configGenerator;
+        this.reportParser = reportParser;
+        this.reportStorage = reportStorage;
     }
 
     @NotNull
@@ -127,11 +136,12 @@ public class DevSecTask implements TaskType {
                 buildLogger.addBuildLogEntry("Security scan completed successfully");
                 buildLogger.addBuildLogEntry("========================================");
 
-                // Check for report file
+                // Check for report file and store it
                 if (devSecConfig.isReportEnabled()) {
                     Path reportPath = workingDir.resolve(devSecConfig.getReportOutput());
                     if (Files.exists(reportPath)) {
                         buildLogger.addBuildLogEntry("Report generated: " + reportPath.getFileName());
+                        storeSecurityReport(taskContext, buildLogger, reportPath, devSecConfig.getReportFormat());
                     }
                 }
 
@@ -148,6 +158,7 @@ public class DevSecTask implements TaskType {
                     Path reportPath = workingDir.resolve(devSecConfig.getReportOutput());
                     if (Files.exists(reportPath)) {
                         buildLogger.addBuildLogEntry("Report generated despite failure: " + reportPath.getFileName());
+                        storeSecurityReport(taskContext, buildLogger, reportPath, devSecConfig.getReportFormat());
                     }
                 }
 
@@ -226,5 +237,36 @@ public class DevSecTask implements TaskType {
             return List.of();
         }
         return Arrays.asList(frameworksStr.split(","));
+    }
+
+    /**
+     * Parses and stores the security report for later display in the UI.
+     */
+    private void storeSecurityReport(TaskContext taskContext, BuildLogger buildLogger,
+                                      Path reportPath, String format) {
+        try {
+            DevSecReport report = reportParser.parseFromFile(reportPath, format);
+
+            if (report != null) {
+                reportStorage.storeReport(taskContext.getBuildContext(), report);
+
+                // Log summary
+                int total = report.getSummary().getTotal();
+                int critical = report.getSummary().getCritical();
+                int high = report.getSummary().getHigh();
+
+                buildLogger.addBuildLogEntry(String.format(
+                        "Security findings: %d total (%d critical, %d high)",
+                        total, critical, high));
+
+                if (report.hasFindings()) {
+                    buildLogger.addBuildLogEntry("View details in the Security tab of build results.");
+                }
+            }
+        } catch (IOException e) {
+            buildLogger.addErrorLogEntry("[DevSec] Failed to parse security report: " + e.getMessage());
+        } catch (Exception e) {
+            buildLogger.addErrorLogEntry("[DevSec] Error storing security report: " + e.getMessage());
+        }
     }
 }

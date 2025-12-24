@@ -31,4 +31,61 @@
         <resource type="freemarker" name="view" location="templates/viewDevSecTask.ftl"/>
     </taskType>
 
+    <!-- Security Report Summary Panel (Chain Result) -->
+    <web-panel key="devsec-chain-summary-panel"
+               name="DevSec Security Summary Panel (Chain)"
+               location="chainresult.summary.right"
+               weight="100">
+        <description>DevSec security scan summary panel for chain results.</description>
+        <context-provider class="com.devsec.bamboo.report.panel.DevSecSummaryPanelAction"/>
+        <resource name="view" type="freemarker" location="templates/report/securitySummaryPanel.ftl"/>
+        <condition class="com.devsec.bamboo.report.action.DevSecReportCondition"/>
+    </web-panel>
+
+    <!-- Security Report Summary Panel (Job Result) -->
+    <web-panel key="devsec-job-summary-panel"
+               name="DevSec Security Summary Panel (Job)"
+               location="jobresult.summary.right"
+               weight="100">
+        <description>DevSec security scan summary panel for job results.</description>
+        <context-provider class="com.devsec.bamboo.report.panel.DevSecSummaryPanelAction"/>
+        <resource name="view" type="freemarker" location="templates/report/securitySummaryPanel.ftl"/>
+        <condition class="com.devsec.bamboo.report.action.DevSecReportCondition"/>
+    </web-panel>
+
+    <!-- Security Tab (Chain Results Menu) -->
+    <web-item key="devsec-chain-security-tab"
+              name="Security Tab (Chain)"
+              section="chainResults.subMenu/chainResults"
+              weight="80">
+        <label key="devsec.tab.security"/>
+        <link linkId="security:${planKey}-${buildNumber}">/browse/${planResultKey}/security</link>
+        <condition class="com.devsec.bamboo.report.action.DevSecReportCondition"/>
+    </web-item>
+
+    <!-- Security Tab (Job Results Menu) -->
+    <web-item key="devsec-job-security-tab"
+              name="Security Tab (Job)"
+              section="results.subMenu/results"
+              weight="80">
+        <label key="devsec.tab.security"/>
+        <link linkId="security:${planKey}-${buildNumber}">/browse/${buildResultKey}/security</link>
+        <condition class="com.devsec.bamboo.report.action.DevSecReportCondition"/>
+    </web-item>
+
+    <!-- XWork Actions for Security Report -->
+    <xwork key="devsec-security-actions" name="DevSec Security Report Actions">
+        <package name="devsecSecurity" extends="buildResult" namespace="/browse">
+            <action name="*-*/security"
+                    class="com.devsec.bamboo.report.action.ViewSecurityReportAction"
+                    method="execute">
+                <param name="planKey">{1}</param>
+                <param name="buildNumber">{2}</param>
+                <result name="success" type="freemarker">/templates/report/viewSecurityReport.ftl</result>
+                <result name="noReport" type="freemarker">/templates/report/noSecurityReport.ftl</result>
+                <result name="error" type="freemarker">/templates/report/noSecurityReport.ftl</result>
+            </action>
+        </package>
+    </xwork>
+
 </atlassian-plugin>

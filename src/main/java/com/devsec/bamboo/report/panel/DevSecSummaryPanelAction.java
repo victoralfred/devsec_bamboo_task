@@ -1,0 +1,56 @@
+package com.devsec.bamboo.report.panel;
+
+import com.atlassian.bamboo.resultsummary.ResultsSummary;
+import com.atlassian.plugin.PluginParseException;
+import com.atlassian.plugin.web.ContextProvider;
+import com.devsec.bamboo.report.model.DevSecReport;
+import com.devsec.bamboo.report.model.SeveritySummary;
+import com.devsec.bamboo.report.storage.DevSecReportStorage;
+
+import javax.inject.Inject;
+import javax.inject.Named;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Context provider for the DevSec security summary web panel.
+ * Provides context data to the FreeMarker template.
+ */
+@Named
+public class DevSecSummaryPanelAction implements ContextProvider {
+
+    private final DevSecReportStorage reportStorage;
+
+    @Inject
+    public DevSecSummaryPanelAction(DevSecReportStorage reportStorage) {
+        this.reportStorage = reportStorage;
+    }
+
+    @Override
+    public void init(Map<String, String> params) throws PluginParseException {
+        // No initialization needed
+    }
+
+    @Override
+    public Map<String, Object> getContextMap(Map<String, Object> context) {
+        Map<String, Object> result = new HashMap<>(context);
+
+        ResultsSummary resultsSummary = (ResultsSummary) context.get("resultsSummary");
+
+        if (resultsSummary != null) {
+            DevSecReport report = reportStorage.getReport(resultsSummary);
+            if (report != null) {
+                result.put("summary", report.getSummary());
+                result.put("hasSecurityReport", true);
+                result.put("securityTabUrl", "/browse/" + resultsSummary.getPlanResultKey().getKey() + "/security");
+                result.put("scannerCount", report.getScannersRun().size());
+            } else {
+                result.put("hasSecurityReport", false);
+            }
+        } else {
+            result.put("hasSecurityReport", false);
+        }
+
+        return result;
+    }
+}

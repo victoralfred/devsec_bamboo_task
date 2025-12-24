@@ -1,0 +1,348 @@
+package com.devsec.bamboo.report.parser;
+
+import com.devsec.bamboo.report.model.DevSecFinding;
+import com.devsec.bamboo.report.model.DevSecReport;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+import javax.inject.Named;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.text.ParseException;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.TimeZone;
+
+/**
+ * Parser for DevSec CLI report output.
+ * Supports JSON and SARIF 2.1.0 formats.
+ */
+@Named
+public class DevSecReportParser {
+
+    private final Gson gson;
+    private final SimpleDateFormat rfc3339Format;
+
+    public DevSecReportParser() {
+        this.gson = new GsonBuilder().create();
+        this.rfc3339Format = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'");
+        this.rfc3339Format.setTimeZone(TimeZone.getTimeZone("UTC"));
+    }
+
+    /**
+     * Parses a report file based on the specified format.
+     */
+    public DevSecReport parseFromFile(Path reportPath, String format) throws IOException {
+        String content = Files.readString(reportPath);
+
+        if (format == null || format.isEmpty()) {
+            format = detectFormat(content);
+        }
+
+        switch (format.toLowerCase()) {
+            case "sarif":
+                return parseSarif(content);
+            case "json":
+            default:
+                return parseJson(content);
+        }
+    }
+
+    /**
+     * Parses DevSec JSON format output.
+     *
+     * Expected structure:
+     * {
+     *   "timestamp": "2024-12-24T10:00:00Z",
+     *   "findings": [
+     *     {
+     *       "id": "finding-1",
+     *       "title": "Secret detected",
+     *       "description": "...",
+     *       "rule": "generic-api-key",
+     *       "scanner": "gitleaks",
+     *       "severity": "high",
+     *       "location": {
+     *         "file": "config.json",
+     *         "start_line": 10,
+     *         "end_line": 10,
+     *         "column": 5
+     *       }
+     *     }
+     *   ],
+     *   "summary": {
+     *     "total": 5,
+     *     "critical": 1,
+     *     "high": 2,
+     *     "medium": 1,
+     *     "low": 1,
+     *     "info": 0
+     *   }
+     * }
+     */
+    public DevSecReport parseJson(String content) {
+        DevSecReport.Builder reportBuilder = DevSecReport.builder();
+        Set<String> scanners = new HashSet<>();
+
+        try {
+            JsonObject root = JsonParser.parseString(content).getAsJsonObject();
+
+            // Parse timestamp
+            if (root.has("timestamp")) {
+                try {
+                    Date scanTime = rfc3339Format.parse(root.get("timestamp").getAsString());
+                    reportBuilder.scanTime(scanTime);
+                } catch (ParseException e) {
+                    reportBuilder.scanTime(new Date());
+                }
+            }
+
+            // Parse findings
+            if (root.has("findings")) {
+                JsonArray findingsArray = root.getAsJsonArray("findings");
+                for (JsonElement element : findingsArray) {
+                    JsonObject findingObj = element.getAsJsonObject();
+                    DevSecFinding finding = parseJsonFinding(findingObj);
+                    reportBuilder.addFinding(finding);
+                    if (finding.getScanner() != null) {
+                        scanners.add(finding.getScanner());
+                    }
+                }
+            }
+
+            reportBuilder.scannersRun(scanners);
+
+        } catch (Exception e) {
+            // Return empty report on parse error
+            return DevSecReport.builder().scanTime(new Date()).build();
+        }
+
+        return reportBuilder.build();
+    }
+
+    /**
+     * Parses SARIF 2.1.0 format output.
+     *
+     * SARIF structure:
+     * {
+     *   "$schema": "...",
+     *   "version": "2.1.0",
+     *   "runs": [
+     *     {
+     *       "tool": { "driver": { "name": "gitleaks" } },
+     *       "results": [
+     *         {
+     *           "ruleId": "generic-api-key",
+     *           "level": "error",
+     *           "message": { "text": "Secret detected" },
+     *           "locations": [
+     *             {
+     *               "physicalLocation": {
+     *                 "artifactLocation": { "uri": "config.json" },
+     *                 "region": { "startLine": 10, "endLine": 10 }
+     *               }
+     *             }
+     *           ]
+     *         }
+     *       ]
+     *     }
+     *   ]
+     * }
+     */
+    public DevSecReport parseSarif(String content) {
+        DevSecReport.Builder reportBuilder = DevSecReport.builder();
+        Set<String> scanners = new HashSet<>();
+        int findingCounter = 0;
+
+        try {
+            JsonObject root = JsonParser.parseString(content).getAsJsonObject();
+
+            if (root.has("runs")) {
+                JsonArray runs = root.getAsJsonArray("runs");
+                for (JsonElement runElement : runs) {
+                    JsonObject run = runElement.getAsJsonObject();
+
+                    // Get scanner name from tool
+                    String scannerName = "unknown";
+                    if (run.has("tool")) {
+                        JsonObject tool = run.getAsJsonObject("tool");
+                        if (tool.has("driver")) {
+                            JsonObject driver = tool.getAsJsonObject("driver");
+                            if (driver.has("name")) {
+                                scannerName = driver.get("name").getAsString();
+                                scanners.add(scannerName);
+                            }
+                        }
+                    }
+
+                    // Parse results
+                    if (run.has("results")) {
+                        JsonArray results = run.getAsJsonArray("results");
+                        for (JsonElement resultElement : results) {
+                            JsonObject result = resultElement.getAsJsonObject();
+                            DevSecFinding finding = parseSarifResult(result, scannerName, ++findingCounter);
+                            reportBuilder.addFinding(finding);
+                        }
+                    }
+                }
+            }
+
+            reportBuilder.scannersRun(scanners);
+            reportBuilder.scanTime(new Date());
+
+        } catch (Exception e) {
+            return DevSecReport.builder().scanTime(new Date()).build();
+        }
+
+        return reportBuilder.build();
+    }
+
+    private DevSecFinding parseJsonFinding(JsonObject obj) {
+        DevSecFinding.Builder builder = DevSecFinding.builder();
+
+        if (obj.has("id")) {
+            builder.id(obj.get("id").getAsString());
+        }
+        if (obj.has("title")) {
+            builder.title(obj.get("title").getAsString());
+        }
+        if (obj.has("description")) {
+            builder.description(obj.get("description").getAsString());
+        }
+        if (obj.has("rule")) {
+            builder.ruleId(obj.get("rule").getAsString());
+        }
+        if (obj.has("scanner")) {
+            builder.scanner(obj.get("scanner").getAsString());
+        }
+        if (obj.has("severity")) {
+            builder.severity(normalizeSeverity(obj.get("severity").getAsString()));
+        }
+
+        // Parse location
+        if (obj.has("location")) {
+            JsonObject location = obj.getAsJsonObject("location");
+            if (location.has("file")) {
+                builder.filePath(location.get("file").getAsString());
+            }
+            if (location.has("start_line")) {
+                builder.startLine(location.get("start_line").getAsInt());
+            }
+            if (location.has("end_line")) {
+                builder.endLine(location.get("end_line").getAsInt());
+            }
+            if (location.has("column")) {
+                builder.column(location.get("column").getAsInt());
+            }
+        }
+
+        return builder.build();
+    }
+
+    private DevSecFinding parseSarifResult(JsonObject result, String scannerName, int counter) {
+        DevSecFinding.Builder builder = DevSecFinding.builder();
+
+        builder.id("sarif-" + counter);
+        builder.scanner(scannerName);
+
+        if (result.has("ruleId")) {
+            builder.ruleId(result.get("ruleId").getAsString());
+        }
+
+        if (result.has("level")) {
+            String level = result.get("level").getAsString();
+            builder.severity(sarifLevelToSeverity(level));
+        }
+
+        if (result.has("message")) {
+            JsonObject message = result.getAsJsonObject("message");
+            if (message.has("text")) {
+                String text = message.get("text").getAsString();
+                builder.title(text);
+                builder.description(text);
+            }
+        }
+
+        // Parse locations
+        if (result.has("locations")) {
+            JsonArray locations = result.getAsJsonArray("locations");
+            if (locations.size() > 0) {
+                JsonObject location = locations.get(0).getAsJsonObject();
+                if (location.has("physicalLocation")) {
+                    JsonObject physLoc = location.getAsJsonObject("physicalLocation");
+
+                    if (physLoc.has("artifactLocation")) {
+                        JsonObject artifact = physLoc.getAsJsonObject("artifactLocation");
+                        if (artifact.has("uri")) {
+                            builder.filePath(artifact.get("uri").getAsString());
+                        }
+                    }
+
+                    if (physLoc.has("region")) {
+                        JsonObject region = physLoc.getAsJsonObject("region");
+                        if (region.has("startLine")) {
+                            builder.startLine(region.get("startLine").getAsInt());
+                        }
+                        if (region.has("endLine")) {
+                            builder.endLine(region.get("endLine").getAsInt());
+                        }
+                        if (region.has("startColumn")) {
+                            builder.column(region.get("startColumn").getAsInt());
+                        }
+                    }
+                }
+            }
+        }
+
+        return builder.build();
+    }
+
+    private String normalizeSeverity(String severity) {
+        if (severity == null) return "info";
+        switch (severity.toLowerCase()) {
+            case "critical":
+            case "crit":
+                return "critical";
+            case "high":
+            case "error":
+                return "high";
+            case "medium":
+            case "warning":
+            case "warn":
+                return "medium";
+            case "low":
+            case "note":
+                return "low";
+            default:
+                return "info";
+        }
+    }
+
+    private String sarifLevelToSeverity(String level) {
+        if (level == null) return "info";
+        switch (level.toLowerCase()) {
+            case "error":
+                return "high";
+            case "warning":
+                return "medium";
+            case "note":
+                return "low";
+            default:
+                return "info";
+        }
+    }
+
+    private String detectFormat(String content) {
+        if (content.contains("\"$schema\"") && content.contains("sarif")) {
+            return "sarif";
+        }
+        return "json";
+    }
+}
