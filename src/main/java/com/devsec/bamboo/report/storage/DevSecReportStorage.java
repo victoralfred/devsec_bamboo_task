@@ -5,6 +5,7 @@ import com.atlassian.bamboo.plan.PlanResultKey;
 import com.atlassian.bamboo.resultsummary.ResultsSummary;
 import com.atlassian.bamboo.v2.build.BuildContext;
 import com.atlassian.bandana.BandanaManager;
+import com.atlassian.plugin.spring.scanner.annotation.export.ExportAsService;
 import com.atlassian.plugin.spring.scanner.annotation.imports.ComponentImport;
 import com.devsec.bamboo.report.model.DevSecReport;
 import com.google.gson.Gson;
@@ -21,6 +22,7 @@ import javax.inject.Named;
  * Uses Bamboo's BandanaManager for persistent storage.
  */
 @Named
+@ExportAsService({DevSecReportStorageService.class})
 public class DevSecReportStorage implements DevSecReportStorageService {
 
     private static final Logger log = LoggerFactory.getLogger(DevSecReportStorage.class);

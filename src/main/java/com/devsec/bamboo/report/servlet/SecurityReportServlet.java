@@ -110,20 +110,15 @@ public class SecurityReportServlet extends HttpServlet {
         out.println("</head>");
         out.println("<body class=\"aui-page-focused aui-page-focused-large\">");
 
-        // Header
-        out.println("<header id=\"header\" role=\"banner\">");
-        out.println("<nav class=\"aui-header aui-dropdown2-trigger-group\">");
-        out.println("<div class=\"aui-header-primary\"><h1><a href=\"" + contextPath + "/browse/" + escapeHtml(buildKey) + "\">← Back to Build #" + escapeHtml(buildKey) + "</a></h1></div>");
-        out.println("</nav>");
-        out.println("</header>");
-
         // Main content
         out.println("<div id=\"content\">");
         out.println("<div class=\"aui-page-panel\"><div class=\"aui-page-panel-inner\"><section class=\"aui-page-panel-content\">");
 
-        // Title
+        // Header with title and back link
+        out.println("<div class=\"devsec-header\">");
         out.println("<h2>Security Scan Report</h2>");
-        out.println("<p class=\"devsec-build-info\">Build: <strong>" + escapeHtml(buildKey) + "</strong></p>");
+        out.println("<span class=\"devsec-build-info\">Build: <strong>" + escapeHtml(buildKey) + "</strong></span>");
+        out.println("</div>");
 
         // Summary cards
         out.println("<div class=\"devsec-summary-grid\">");
@@ -149,38 +144,48 @@ public class SecurityReportServlet extends HttpServlet {
 
         // Findings table
         if (!findings.isEmpty()) {
+            out.println("<div class=\"devsec-findings-section\">");
             out.println("<h3>Findings (" + findings.size() + ")</h3>");
-            out.println("<table class=\"aui devsec-findings-table\">");
+            out.println("<table class=\"devsec-findings-table\">");
             out.println("<thead><tr>");
-            out.println("<th>Severity</th>");
-            out.println("<th>Title</th>");
-            out.println("<th>Scanner</th>");
-            out.println("<th>Location</th>");
-            out.println("<th>Rule</th>");
+            out.println("<th style=\"width: 100px;\">Severity</th>");
+            out.println("<th>Finding</th>");
+            out.println("<th style=\"width: 100px;\">Scanner</th>");
+            out.println("<th style=\"width: 280px;\">Location</th>");
+            out.println("<th style=\"width: 150px;\">Rule</th>");
             out.println("</tr></thead>");
             out.println("<tbody>");
 
             for (DevSecFinding finding : findings) {
-                out.println("<tr class=\"devsec-severity-" + escapeHtml(finding.getSeverity().toLowerCase()) + "\">");
-                out.println("<td><span class=\"aui-lozenge aui-lozenge-" + getSeverityLozengeClass(finding.getSeverity()) + "\">" + escapeHtml(finding.getSeverity()) + "</span></td>");
-                out.println("<td><strong>" + escapeHtml(finding.getTitle()) + "</strong>");
+                String severityLower = finding.getSeverity() != null ? finding.getSeverity().toLowerCase() : "info";
+                out.println("<tr>");
+                out.println("<td><span class=\"devsec-severity-badge devsec-severity-" + escapeHtml(severityLower) + "\">" + escapeHtml(finding.getSeverity()) + "</span></td>");
+                out.println("<td>");
+                out.println("<div class=\"devsec-finding-title\">" + escapeHtml(finding.getTitle()) + "</div>");
                 if (finding.getDescription() != null && !finding.getDescription().isEmpty()) {
-                    out.println("<br/><small class=\"devsec-description\">" + escapeHtml(truncate(finding.getDescription(), 150)) + "</small>");
+                    out.println("<div class=\"devsec-description\">" + escapeHtml(truncate(finding.getDescription(), 200)) + "</div>");
                 }
                 out.println("</td>");
-                out.println("<td>" + escapeHtml(finding.getScanner()) + "</td>");
-                out.println("<td class=\"devsec-location\"><code>" + escapeHtml(finding.getLocation()) + "</code></td>");
-                out.println("<td><code>" + escapeHtml(finding.getRuleId() != null ? finding.getRuleId() : "-") + "</code></td>");
+                out.println("<td><span class=\"devsec-scanner-name\">" + escapeHtml(finding.getScanner()) + "</span></td>");
+                out.println("<td><span class=\"devsec-location\">" + escapeHtml(finding.getLocation()) + "</span></td>");
+                out.println("<td><span class=\"devsec-rule\">" + escapeHtml(finding.getRuleId() != null ? finding.getRuleId() : "-") + "</span></td>");
                 out.println("</tr>");
             }
 
             out.println("</tbody></table>");
+            out.println("</div>");
         } else {
-            out.println("<div class=\"aui-message aui-message-success\">");
-            out.println("<p class=\"title\">No security findings!</p>");
-            out.println("<p>The security scan completed without detecting any issues.</p>");
+            out.println("<div class=\"devsec-success\">");
+            out.println("<div class=\"devsec-success-icon\">✅</div>");
+            out.println("<h3>No Security Findings!</h3>");
+            out.println("<p>The security scan completed successfully without detecting any issues.</p>");
             out.println("</div>");
         }
+
+        // Back link
+        out.println("<div style=\"margin-top: 32px; padding-top: 24px; border-top: 1px solid #e1e4e8;\">");
+        out.println("<a href=\"" + contextPath + "/browse/" + escapeHtml(buildKey) + "\" class=\"devsec-back-link\">← Back to Build Results</a>");
+        out.println("</div>");
 
         out.println("</section></div></div>");
         out.println("</div>");
@@ -231,26 +236,76 @@ public class SecurityReportServlet extends HttpServlet {
     }
 
     private String getStyles() {
-        return ".devsec-summary-grid { display: flex; gap: 16px; margin: 24px 0; flex-wrap: wrap; }\n" +
-               ".devsec-summary-card { padding: 16px 24px; border-radius: 4px; text-align: center; min-width: 100px; }\n" +
-               ".devsec-summary-card .devsec-count { font-size: 28px; font-weight: bold; }\n" +
-               ".devsec-summary-card .devsec-label { font-size: 12px; text-transform: uppercase; margin-top: 4px; }\n" +
-               ".devsec-critical { background: #ffebe6; color: #de350b; }\n" +
-               ".devsec-high { background: #fff4e5; color: #ff8b00; }\n" +
-               ".devsec-medium { background: #fff3e0; color: #ff991f; }\n" +
-               ".devsec-low { background: #e3fcef; color: #00875a; }\n" +
-               ".devsec-info { background: #deebff; color: #0052cc; }\n" +
-               ".devsec-total { background: #f4f5f7; color: #172b4d; }\n" +
-               ".devsec-findings-table { margin-top: 24px; }\n" +
-               ".devsec-findings-table td { vertical-align: top; }\n" +
-               ".devsec-location { font-size: 12px; word-break: break-all; }\n" +
-               ".devsec-description { color: #6b778c; }\n" +
-               ".devsec-scanners { margin: 16px 0; }\n" +
-               ".devsec-build-info { color: #6b778c; margin-bottom: 24px; }\n" +
-               ".aui-lozenge-error { background: #de350b; color: white; }\n" +
-               ".aui-lozenge-moved { background: #ff8b00; color: white; }\n" +
-               ".aui-lozenge-current { background: #ff991f; color: white; }\n" +
-               ".aui-lozenge-success { background: #00875a; color: white; }\n";
+        return "/* Base styles */\n" +
+               "body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif; background: #f4f5f7; }\n" +
+               ".aui-page-panel { background: white; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.08); margin: 24px auto; max-width: 1400px; }\n" +
+               ".aui-page-panel-content { padding: 32px 40px; }\n" +
+               "\n" +
+               "/* Header */\n" +
+               ".devsec-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 32px; padding-bottom: 24px; border-bottom: 1px solid #e1e4e8; }\n" +
+               ".devsec-header h2 { margin: 0; font-size: 28px; font-weight: 600; color: #172b4d; display: flex; align-items: center; gap: 12px; }\n" +
+               ".devsec-header h2::before { content: '\\1F6E1'; font-size: 32px; }\n" +
+               ".devsec-build-info { color: #6b778c; font-size: 14px; background: #f4f5f7; padding: 8px 16px; border-radius: 20px; }\n" +
+               "\n" +
+               "/* Summary Cards */\n" +
+               ".devsec-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px; margin: 24px 0 32px 0; }\n" +
+               ".devsec-summary-card { padding: 20px; border-radius: 12px; text-align: center; transition: transform 0.2s, box-shadow 0.2s; cursor: default; position: relative; overflow: hidden; }\n" +
+               ".devsec-summary-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }\n" +
+               ".devsec-summary-card .devsec-count { font-size: 36px; font-weight: 700; line-height: 1.2; }\n" +
+               ".devsec-summary-card .devsec-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 8px; font-weight: 600; opacity: 0.9; }\n" +
+               ".devsec-critical { background: linear-gradient(135deg, #ff4757 0%, #c0392b 100%); color: white; }\n" +
+               ".devsec-high { background: linear-gradient(135deg, #ff6b35 0%, #e55039 100%); color: white; }\n" +
+               ".devsec-medium { background: linear-gradient(135deg, #ffc048 0%, #f39c12 100%); color: #1a1a2e; }\n" +
+               ".devsec-low { background: linear-gradient(135deg, #26de81 0%, #20bf6b 100%); color: white; }\n" +
+               ".devsec-info { background: linear-gradient(135deg, #54a0ff 0%, #2e86de 100%); color: white; }\n" +
+               ".devsec-total { background: linear-gradient(135deg, #576574 0%, #222f3e 100%); color: white; }\n" +
+               "\n" +
+               "/* Scanners section */\n" +
+               ".devsec-scanners { margin: 24px 0; padding: 16px 20px; background: #f8f9fa; border-radius: 8px; border-left: 4px solid #0052cc; }\n" +
+               ".devsec-scanners strong { color: #172b4d; }\n" +
+               ".devsec-scanners .aui-lozenge { margin-left: 8px; background: #0052cc; color: white; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 500; }\n" +
+               "\n" +
+               "/* Findings Table */\n" +
+               ".devsec-findings-section { margin-top: 32px; }\n" +
+               ".devsec-findings-section h3 { font-size: 18px; font-weight: 600; color: #172b4d; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }\n" +
+               ".devsec-findings-section h3::before { content: '\\26A0'; }\n" +
+               ".devsec-findings-table { width: 100%; border-collapse: separate; border-spacing: 0; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }\n" +
+               ".devsec-findings-table thead { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }\n" +
+               ".devsec-findings-table th { padding: 14px 16px; text-align: left; font-weight: 600; color: white; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }\n" +
+               ".devsec-findings-table td { padding: 16px; vertical-align: top; border-bottom: 1px solid #e9ecef; background: white; }\n" +
+               ".devsec-findings-table tbody tr:hover td { background: #f8f9ff; }\n" +
+               ".devsec-findings-table tbody tr:last-child td { border-bottom: none; }\n" +
+               "\n" +
+               "/* Severity badges */\n" +
+               ".devsec-severity-badge { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 20px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }\n" +
+               ".devsec-severity-critical { background: #ff4757; color: white; }\n" +
+               ".devsec-severity-high { background: #ff6b35; color: white; }\n" +
+               ".devsec-severity-medium { background: #ffc048; color: #1a1a2e; }\n" +
+               ".devsec-severity-low { background: #26de81; color: white; }\n" +
+               ".devsec-severity-info { background: #54a0ff; color: white; }\n" +
+               "\n" +
+               "/* Finding details */\n" +
+               ".devsec-finding-title { font-weight: 600; color: #172b4d; margin-bottom: 4px; }\n" +
+               ".devsec-description { color: #6b778c; font-size: 13px; line-height: 1.5; margin-top: 6px; }\n" +
+               ".devsec-location { font-family: 'SF Mono', Monaco, 'Courier New', monospace; font-size: 12px; color: #5243aa; background: #f4f5f7; padding: 4px 8px; border-radius: 4px; word-break: break-all; }\n" +
+               ".devsec-rule { font-family: 'SF Mono', Monaco, 'Courier New', monospace; font-size: 12px; color: #0052cc; background: #deebff; padding: 4px 8px; border-radius: 4px; }\n" +
+               ".devsec-scanner-name { font-size: 13px; color: #505f79; }\n" +
+               "\n" +
+               "/* Success message */\n" +
+               ".devsec-success { text-align: center; padding: 48px 24px; }\n" +
+               ".devsec-success-icon { font-size: 64px; margin-bottom: 16px; }\n" +
+               ".devsec-success h3 { color: #00875a; font-size: 24px; margin-bottom: 8px; }\n" +
+               ".devsec-success p { color: #6b778c; font-size: 16px; }\n" +
+               "\n" +
+               "/* Back button */\n" +
+               ".devsec-back-link { display: inline-flex; align-items: center; gap: 8px; color: #0052cc; text-decoration: none; font-weight: 500; padding: 10px 20px; border-radius: 6px; transition: background 0.2s; }\n" +
+               ".devsec-back-link:hover { background: #deebff; text-decoration: none; }\n" +
+               "\n" +
+               "/* Legacy lozenge overrides */\n" +
+               ".aui-lozenge-error { background: #ff4757 !important; color: white !important; }\n" +
+               ".aui-lozenge-moved { background: #ff6b35 !important; color: white !important; }\n" +
+               ".aui-lozenge-current { background: #ffc048 !important; color: #1a1a2e !important; }\n" +
+               ".aui-lozenge-success { background: #26de81 !important; color: white !important; }\n";
     }
 
     private String getSeverityLozengeClass(String severity) {
