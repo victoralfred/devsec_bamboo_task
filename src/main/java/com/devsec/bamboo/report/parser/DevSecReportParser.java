@@ -65,61 +65,67 @@ public class DevSecReportParser {
     /**
      * Parses DevSec JSON format output.
      *
-     * Expected structure:
+     * Supports two formats:
+     * 1. Structured report format:
      * {
      *   "timestamp": "2024-12-24T10:00:00Z",
-     *   "findings": [
-     *     {
-     *       "id": "finding-1",
-     *       "title": "Secret detected",
-     *       "description": "...",
-     *       "rule": "generic-api-key",
-     *       "scanner": "gitleaks",
-     *       "severity": "high",
-     *       "location": {
-     *         "file": "config.json",
-     *         "start_line": 10,
-     *         "end_line": 10,
-     *         "column": 5
-     *       }
-     *     }
-     *   ],
-     *   "summary": {
-     *     "total": 5,
-     *     "critical": 1,
-     *     "high": 2,
-     *     "medium": 1,
-     *     "low": 1,
-     *     "info": 0
-     *   }
+     *   "findings": [...],
+     *   "summary": {...}
      * }
+     *
+     * 2. Direct array format (from scan commands):
+     * [
+     *   { "id": "...", "title": "...", ... },
+     *   ...
+     * ]
      */
     public DevSecReport parseJson(String content) {
         DevSecReport.Builder reportBuilder = DevSecReport.builder();
         Set<String> scanners = new HashSet<>();
 
         try {
-            JsonObject root = JsonParser.parseString(content).getAsJsonObject();
+            JsonElement rootElement = JsonParser.parseString(content);
 
-            // Parse timestamp
-            if (root.has("timestamp")) {
-                try {
-                    Date scanTime = rfc3339Format.parse(root.get("timestamp").getAsString());
-                    reportBuilder.scanTime(scanTime);
-                } catch (ParseException e) {
-                    reportBuilder.scanTime(new Date());
-                }
-            }
+            // Check if it's an array (direct scan output) or object (structured report)
+            if (rootElement.isJsonArray()) {
+                // Direct array format - list of findings
+                JsonArray findingsArray = rootElement.getAsJsonArray();
+                reportBuilder.scanTime(new Date());
 
-            // Parse findings
-            if (root.has("findings")) {
-                JsonArray findingsArray = root.getAsJsonArray("findings");
                 for (JsonElement element : findingsArray) {
                     JsonObject findingObj = element.getAsJsonObject();
                     DevSecFinding finding = parseJsonFinding(findingObj);
                     reportBuilder.addFinding(finding);
                     if (finding.getScanner() != null) {
                         scanners.add(finding.getScanner());
+                    }
+                }
+            } else if (rootElement.isJsonObject()) {
+                // Structured report format
+                JsonObject root = rootElement.getAsJsonObject();
+
+                // Parse timestamp
+                if (root.has("timestamp")) {
+                    try {
+                        Date scanTime = rfc3339Format.parse(root.get("timestamp").getAsString());
+                        reportBuilder.scanTime(scanTime);
+                    } catch (ParseException e) {
+                        reportBuilder.scanTime(new Date());
+                    }
+                } else {
+                    reportBuilder.scanTime(new Date());
+                }
+
+                // Parse findings
+                if (root.has("findings")) {
+                    JsonArray findingsArray = root.getAsJsonArray("findings");
+                    for (JsonElement element : findingsArray) {
+                        JsonObject findingObj = element.getAsJsonObject();
+                        DevSecFinding finding = parseJsonFinding(findingObj);
+                        reportBuilder.addFinding(finding);
+                        if (finding.getScanner() != null) {
+                            scanners.add(finding.getScanner());
+                        }
                     }
                 }
             }
