@@ -1,13 +1,12 @@
-[#-- @ftlvariable name="action" type="com.devsec.bamboo.report.panel.DevSecSummaryPanelAction" --]
+[#-- Web panel for DevSec security summary --]
 
-[#if action.hasSecurityReport()]
+[#if hasSecurityReport!false]
 <div class="devsec-summary-panel">
     <h3 class="devsec-panel-title">
         <span class="aui-icon aui-icon-small aui-iconfont-warning"></span>
         Security Scan Results
     </h3>
 
-    [#assign summary = action.summary!]
     [#if summary??]
         <div class="devsec-severity-counts">
             [#if summary.critical > 0]
@@ -32,9 +31,11 @@
 
         <p class="devsec-panel-footer">
             <span class="devsec-total">${summary.total} total findings</span>
-            <a href="${action.securityTabUrl}" class="aui-button aui-button-link devsec-view-details">
+            [#if securityTabUrl??]
+            <a href="${securityTabUrl}" class="aui-button aui-button-link devsec-view-details">
                 View Details &rarr;
             </a>
+            [/#if]
         </p>
     [/#if]
 </div>
