@@ -75,7 +75,7 @@
 
     <!-- XWork Actions for Security Report -->
     <xwork key="devsec-security-actions" name="DevSec Security Report Actions">
-        <package name="devsecSecurity" extends="defaultStack" namespace="/browse">
+        <package name="devsecSecurity" extends="buildResultView" namespace="/browse">
             <action name="*-*/security"
                     class="com.devsec.bamboo.report.action.ViewSecurityReportAction"
                     method="execute">
