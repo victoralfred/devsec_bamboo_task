@@ -38,21 +38,27 @@ public class DevSecReportCondition implements Condition {
             log.info("DevSecReportCondition.shouldDisplay called");
             log.info("Context keys: {}", context.keySet());
 
-            // Try to get ResultsSummary directly from context
-            ResultsSummary resultsSummary = (ResultsSummary) context.get("resultsSummary");
+            // Try different context keys - Bamboo uses different keys in different contexts
+            ResultsSummary resultsSummary = null;
+
+            // Try "resultsSummary" (plural - used in some contexts)
+            if (context.get("resultsSummary") != null) {
+                resultsSummary = (ResultsSummary) context.get("resultsSummary");
+                log.info("Found resultsSummary (plural) in context");
+            }
+            // Try "resultSummary" (singular - used in job/chain result views)
+            else if (context.get("resultSummary") != null) {
+                resultsSummary = (ResultsSummary) context.get("resultSummary");
+                log.info("Found resultSummary (singular) in context");
+            }
 
             if (resultsSummary != null) {
-                log.info("Found resultsSummary in context: {}", resultsSummary.getPlanResultKey());
+                log.info("ResultsSummary key: {}", resultsSummary.getPlanResultKey());
                 boolean hasReport = reportStorage.hasReport(resultsSummary);
                 log.info("hasReport result: {}", hasReport);
                 return hasReport;
             } else {
-                log.warn("resultsSummary is null in context");
-                // Log available context entries for debugging
-                for (Map.Entry<String, Object> entry : context.entrySet()) {
-                    log.debug("Context entry: {} = {}", entry.getKey(),
-                            entry.getValue() != null ? entry.getValue().getClass().getName() : "null");
-                }
+                log.warn("No ResultsSummary found in context");
             }
 
             return false;

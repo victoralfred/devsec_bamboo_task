@@ -35,7 +35,13 @@ public class DevSecSummaryPanelAction implements ContextProvider {
     public Map<String, Object> getContextMap(Map<String, Object> context) {
         Map<String, Object> result = new HashMap<>(context);
 
-        ResultsSummary resultsSummary = (ResultsSummary) context.get("resultsSummary");
+        // Try different context keys - Bamboo uses different keys in different contexts
+        ResultsSummary resultsSummary = null;
+        if (context.get("resultsSummary") != null) {
+            resultsSummary = (ResultsSummary) context.get("resultsSummary");
+        } else if (context.get("resultSummary") != null) {
+            resultsSummary = (ResultsSummary) context.get("resultSummary");
+        }
 
         if (resultsSummary != null) {
             DevSecReport report = reportStorage.getReport(resultsSummary);
