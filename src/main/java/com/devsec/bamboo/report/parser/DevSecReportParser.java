@@ -50,7 +50,14 @@ public class DevSecReportParser {
             case "sarif":
                 return parseSarif(content);
             case "json":
+                return parseJson(content);
+            case "markdown":
+            case "text":
+                // Markdown and text formats are not machine-parsable
+                // Return null to indicate no parseable report
+                return null;
             default:
+                // Try to auto-detect JSON or SARIF
                 return parseJson(content);
         }
     }

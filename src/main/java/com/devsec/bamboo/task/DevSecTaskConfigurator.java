@@ -58,8 +58,8 @@ public class DevSecTaskConfigurator extends AbstractTaskConfigurator {
         context.put(CFG_COMPLIANCE_ENABLED, false);
         context.put(CFG_COMPLIANCE_FRAMEWORKS, Collections.emptyList());
         context.put(CFG_REPORT_ENABLED, true);
-        context.put(CFG_REPORT_FORMAT, "markdown");
-        context.put(CFG_REPORT_OUTPUT, "security-report.md");
+        context.put(CFG_REPORT_FORMAT, "json");
+        context.put(CFG_REPORT_OUTPUT, "security-report.json");
         context.put(CFG_TIMEOUT, "30m");
         context.put(CFG_FAIL_FAST, true);
         context.put(CFG_DEVSEC_VERSION, "latest");
@@ -100,9 +100,9 @@ public class DevSecTaskConfigurator extends AbstractTaskConfigurator {
         context.put(CFG_REPORT_ENABLED,
                 Boolean.parseBoolean(config.getOrDefault(CFG_REPORT_ENABLED, "true")));
         context.put(CFG_REPORT_FORMAT,
-                config.getOrDefault(CFG_REPORT_FORMAT, "markdown"));
+                config.getOrDefault(CFG_REPORT_FORMAT, "json"));
         context.put(CFG_REPORT_OUTPUT,
-                config.getOrDefault(CFG_REPORT_OUTPUT, "security-report.md"));
+                config.getOrDefault(CFG_REPORT_OUTPUT, "security-report.json"));
         context.put(CFG_TIMEOUT,
                 config.getOrDefault(CFG_TIMEOUT, "30m"));
         context.put(CFG_FAIL_FAST,
