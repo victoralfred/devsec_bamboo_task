@@ -48,7 +48,7 @@ public class DevSecSummaryPanelAction implements ContextProvider {
             if (report != null) {
                 result.put("summary", report.getSummary());
                 result.put("hasSecurityReport", true);
-                result.put("securityTabUrl", "/browse/" + resultsSummary.getPlanResultKey().getKey() + "/security");
+                result.put("securityTabUrl", "/plugins/servlet/devsec/security?buildKey=" + resultsSummary.getPlanResultKey().getKey());
                 result.put("scannerCount", report.getScannersRun().size());
             } else {
                 result.put("hasSecurityReport", false);

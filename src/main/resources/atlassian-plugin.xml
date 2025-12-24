@@ -59,7 +59,7 @@
               section="chainResults.subMenu/chainResults"
               weight="80">
         <label key="devsec.tab.security"/>
-        <link linkId="security:${planKey}-${buildNumber}">/browse/${planResultKey}/security</link>
+        <link linkId="security:${planKey}-${buildNumber}">/plugins/servlet/devsec/security?buildKey=${planResultKey}</link>
         <condition class="com.devsec.bamboo.report.action.DevSecReportCondition"/>
     </web-item>
 
@@ -69,21 +69,16 @@
               section="results.subMenu/results"
               weight="80">
         <label key="devsec.tab.security"/>
-        <link linkId="security:${planKey}-${buildNumber}">/browse/${buildResultKey}/security</link>
+        <link linkId="security:${planKey}-${buildNumber}">/plugins/servlet/devsec/security?buildKey=${buildResultKey}</link>
         <condition class="com.devsec.bamboo.report.action.DevSecReportCondition"/>
     </web-item>
 
-    <!-- XWork Actions for Security Report -->
-    <xwork key="devsec-security-actions" name="DevSec Security Report Actions">
-        <package name="devsecSecurity" extends="buildResultView" namespace="/browse">
-            <action name="*-*/security"
-                    class="com.devsec.bamboo.report.action.ViewSecurityReportAction"
-                    method="execute">
-                <result name="success" type="freemarker">/templates/report/viewSecurityReport.ftl</result>
-                <result name="noReport" type="freemarker">/templates/report/noSecurityReport.ftl</result>
-                <result name="error" type="freemarker">/templates/report/noSecurityReport.ftl</result>
-            </action>
-        </package>
-    </xwork>
+    <!-- Servlet for Security Report -->
+    <servlet key="devsec-security-servlet"
+             name="DevSec Security Report Servlet"
+             class="com.devsec.bamboo.report.servlet.SecurityReportServlet">
+        <description>Servlet to display security scan report</description>
+        <url-pattern>/devsec/security</url-pattern>
+    </servlet>
 
 </atlassian-plugin>
