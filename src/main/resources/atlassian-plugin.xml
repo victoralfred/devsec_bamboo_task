@@ -1,0 +1,34 @@
+<atlassian-plugin key="${atlassian.plugin.key}" name="${project.name}" plugins-version="2">
+    <plugin-info>
+        <description>${project.description}</description>
+        <version>${project.version}</version>
+        <vendor name="${project.organization.name}" url="${project.organization.url}"/>
+        <param name="plugin-icon">images/pluginIcon.png</param>
+        <param name="plugin-logo">images/pluginLogo.png</param>
+    </plugin-info>
+
+    <!-- i18n resources -->
+    <resource type="i18n" name="i18n" location="i18n/devsec-bamboo"/>
+
+    <!-- Web resources for task configuration UI -->
+    <web-resource key="devsec-task-resources" name="DevSec Task Resources">
+        <dependency>com.atlassian.auiplugin:ajs</dependency>
+        <dependency>com.atlassian.auiplugin:aui-form-validation</dependency>
+        <dependency>com.atlassian.auiplugin:aui-toggle</dependency>
+        <resource type="download" name="devsec-task.css" location="/css/devsec-task.css"/>
+        <resource type="download" name="images/" location="/images"/>
+        <context>devsec-task</context>
+    </web-resource>
+
+    <!-- DevSec Security Scan Task Type -->
+    <taskType key="devsec-security-scan" name="DevSec Security Scan"
+              class="com.devsec.bamboo.task.DevSecTask">
+        <description>Run DevSec security pipeline with configurable scanners, policy evaluation, and compliance mapping.</description>
+        <configuration class="com.devsec.bamboo.task.DevSecTaskConfigurator"/>
+        <category name="security"/>
+        <capabilityDefaultsHelper class="com.devsec.bamboo.task.DevSecCapabilityDefaultsHelper"/>
+        <resource type="freemarker" name="edit" location="templates/editDevSecTask.ftl"/>
+        <resource type="freemarker" name="view" location="templates/viewDevSecTask.ftl"/>
+    </taskType>
+
+</atlassian-plugin>
