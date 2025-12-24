@@ -4,7 +4,7 @@ import com.atlassian.bamboo.plan.PlanKeys;
 import com.atlassian.bamboo.plan.PlanResultKey;
 import com.atlassian.bamboo.resultsummary.ResultsSummary;
 import com.atlassian.bamboo.resultsummary.ResultsSummaryManager;
-import com.atlassian.plugin.spring.scanner.annotation.imports.ComponentImport;
+import com.atlassian.sal.api.component.ComponentLocator;
 import com.devsec.bamboo.report.model.DevSecFinding;
 import com.devsec.bamboo.report.model.DevSecReport;
 import com.devsec.bamboo.report.model.SeveritySummary;
@@ -12,8 +12,6 @@ import com.devsec.bamboo.report.storage.DevSecReportStorage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.inject.Inject;
-import javax.inject.Named;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
@@ -25,20 +23,38 @@ import java.util.List;
  * Servlet for displaying the DevSec security report.
  * URL pattern: /plugins/servlet/devsec/security?buildKey=PROJ-PLAN-123
  */
-@Named
 public class SecurityReportServlet extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
     private static final Logger log = LoggerFactory.getLogger(SecurityReportServlet.class);
 
-    private final DevSecReportStorage reportStorage;
-    private final ResultsSummaryManager resultsSummaryManager;
+    private volatile DevSecReportStorage reportStorage;
+    private volatile ResultsSummaryManager resultsSummaryManager;
 
-    @Inject
-    public SecurityReportServlet(DevSecReportStorage reportStorage,
-                                  @ComponentImport ResultsSummaryManager resultsSummaryManager) {
-        this.reportStorage = reportStorage;
-        this.resultsSummaryManager = resultsSummaryManager;
+    public SecurityReportServlet() {
+        // Default constructor required for servlet instantiation
+    }
+
+    private DevSecReportStorage getReportStorage() {
+        if (reportStorage == null) {
+            synchronized (this) {
+                if (reportStorage == null) {
+                    reportStorage = ComponentLocator.getComponent(DevSecReportStorage.class);
+                }
+            }
+        }
+        return reportStorage;
+    }
+
+    private ResultsSummaryManager getResultsSummaryManager() {
+        if (resultsSummaryManager == null) {
+            synchronized (this) {
+                if (resultsSummaryManager == null) {
+                    resultsSummaryManager = ComponentLocator.getComponent(ResultsSummaryManager.class);
+                }
+            }
+        }
+        return resultsSummaryManager;
     }
 
     @Override
@@ -54,14 +70,14 @@ public class SecurityReportServlet extends HttpServlet {
 
         try {
             PlanResultKey planResultKey = PlanKeys.getPlanResultKey(buildKey);
-            ResultsSummary resultsSummary = resultsSummaryManager.getResultsSummary(planResultKey);
+            ResultsSummary resultsSummary = getResultsSummaryManager().getResultsSummary(planResultKey);
 
             if (resultsSummary == null) {
                 renderError(response, "Build result not found: " + buildKey);
                 return;
             }
 
-            DevSecReport report = reportStorage.getReport(resultsSummary);
+            DevSecReport report = getReportStorage().getReport(resultsSummary);
             if (report == null) {
                 renderNoReport(response, buildKey);
                 return;
