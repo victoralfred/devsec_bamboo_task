@@ -8,7 +8,7 @@ import com.atlassian.sal.api.component.ComponentLocator;
 import com.devsec.bamboo.report.model.DevSecFinding;
 import com.devsec.bamboo.report.model.DevSecReport;
 import com.devsec.bamboo.report.model.SeveritySummary;
-import com.devsec.bamboo.report.storage.DevSecReportStorage;
+import com.devsec.bamboo.report.storage.DevSecReportStorageService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -28,18 +28,18 @@ public class SecurityReportServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
     private static final Logger log = LoggerFactory.getLogger(SecurityReportServlet.class);
 
-    private volatile DevSecReportStorage reportStorage;
+    private volatile DevSecReportStorageService reportStorage;
     private volatile ResultsSummaryManager resultsSummaryManager;
 
     public SecurityReportServlet() {
         // Default constructor required for servlet instantiation
     }
 
-    private DevSecReportStorage getReportStorage() {
+    private DevSecReportStorageService getReportStorage() {
         if (reportStorage == null) {
             synchronized (this) {
                 if (reportStorage == null) {
-                    reportStorage = ComponentLocator.getComponent(DevSecReportStorage.class);
+                    reportStorage = ComponentLocator.getComponent(DevSecReportStorageService.class);
                 }
             }
         }
@@ -64,7 +64,7 @@ public class SecurityReportServlet extends HttpServlet {
         log.info("Security report servlet called with buildKey: {}", buildKey);
 
         if (buildKey == null || buildKey.isEmpty()) {
-            renderError(response, "Missing buildKey parameter");
+            renderError(request, response, "Missing buildKey parameter");
             return;
         }
 
@@ -73,27 +73,28 @@ public class SecurityReportServlet extends HttpServlet {
             ResultsSummary resultsSummary = getResultsSummaryManager().getResultsSummary(planResultKey);
 
             if (resultsSummary == null) {
-                renderError(response, "Build result not found: " + buildKey);
+                renderError(request, response, "Build result not found: " + buildKey);
                 return;
             }
 
             DevSecReport report = getReportStorage().getReport(resultsSummary);
             if (report == null) {
-                renderNoReport(response, buildKey);
+                renderNoReport(request, response, buildKey);
                 return;
             }
 
-            renderReport(response, buildKey, report);
+            renderReport(request, response, buildKey, report);
 
         } catch (Exception e) {
             log.error("Error loading security report for: {}", buildKey, e);
-            renderError(response, "Error loading report: " + e.getMessage());
+            renderError(request, response, "Error loading report: " + e.getMessage());
         }
     }
 
-    private void renderReport(HttpServletResponse response, String buildKey, DevSecReport report) throws IOException {
+    private void renderReport(HttpServletRequest request, HttpServletResponse response, String buildKey, DevSecReport report) throws IOException {
         response.setContentType("text/html;charset=UTF-8");
         PrintWriter out = response.getWriter();
+        String contextPath = request.getContextPath();
 
         SeveritySummary summary = report.getSummary();
         List<DevSecFinding> findings = report.getFindingsSortedBySeverity();
@@ -102,7 +103,7 @@ public class SecurityReportServlet extends HttpServlet {
         out.println("<html>");
         out.println("<head>");
         out.println("<title>Security Report - " + escapeHtml(buildKey) + "</title>");
-        out.println("<link rel=\"stylesheet\" href=\"/s/en_US/84100/4dfd53/2/_/download/batch/com.atlassian.auiplugin:aui-css/com.atlassian.auiplugin:aui-css.css\" type=\"text/css\" />");
+        out.println("<link rel=\"stylesheet\" href=\"" + contextPath + "/s/en_US/84100/4dfd53/2/_/download/batch/com.atlassian.auiplugin:aui-css/com.atlassian.auiplugin:aui-css.css\" type=\"text/css\" />");
         out.println("<style>");
         out.println(getStyles());
         out.println("</style>");
@@ -112,7 +113,7 @@ public class SecurityReportServlet extends HttpServlet {
         // Header
         out.println("<header id=\"header\" role=\"banner\">");
         out.println("<nav class=\"aui-header aui-dropdown2-trigger-group\">");
-        out.println("<div class=\"aui-header-primary\"><h1><a href=\"/browse/" + escapeHtml(buildKey) + "\">← Back to Build #" + escapeHtml(buildKey) + "</a></h1></div>");
+        out.println("<div class=\"aui-header-primary\"><h1><a href=\"" + contextPath + "/browse/" + escapeHtml(buildKey) + "\">← Back to Build #" + escapeHtml(buildKey) + "</a></h1></div>");
         out.println("</nav>");
         out.println("</header>");
 
@@ -193,12 +194,13 @@ public class SecurityReportServlet extends HttpServlet {
         out.println("</div>");
     }
 
-    private void renderNoReport(HttpServletResponse response, String buildKey) throws IOException {
+    private void renderNoReport(HttpServletRequest request, HttpServletResponse response, String buildKey) throws IOException {
         response.setContentType("text/html;charset=UTF-8");
         PrintWriter out = response.getWriter();
+        String contextPath = request.getContextPath();
 
         out.println("<!DOCTYPE html><html><head><title>No Security Report</title>");
-        out.println("<link rel=\"stylesheet\" href=\"/s/en_US/84100/4dfd53/2/_/download/batch/com.atlassian.auiplugin:aui-css/com.atlassian.auiplugin:aui-css.css\" type=\"text/css\" />");
+        out.println("<link rel=\"stylesheet\" href=\"" + contextPath + "/s/en_US/84100/4dfd53/2/_/download/batch/com.atlassian.auiplugin:aui-css/com.atlassian.auiplugin:aui-css.css\" type=\"text/css\" />");
         out.println("</head><body class=\"aui-page-focused\">");
         out.println("<div id=\"content\"><div class=\"aui-page-panel\"><div class=\"aui-page-panel-inner\"><section class=\"aui-page-panel-content\">");
         out.println("<div class=\"aui-message aui-message-info\">");
@@ -206,24 +208,25 @@ public class SecurityReportServlet extends HttpServlet {
         out.println("<p>No security scan report was found for build <strong>" + escapeHtml(buildKey) + "</strong>.</p>");
         out.println("<p>This could mean the DevSec task did not run or did not generate a report.</p>");
         out.println("</div>");
-        out.println("<p><a href=\"/browse/" + escapeHtml(buildKey) + "\" class=\"aui-button\">← Back to Build</a></p>");
+        out.println("<p><a href=\"" + contextPath + "/browse/" + escapeHtml(buildKey) + "\" class=\"aui-button\">← Back to Build</a></p>");
         out.println("</section></div></div></div></body></html>");
     }
 
-    private void renderError(HttpServletResponse response, String message) throws IOException {
+    private void renderError(HttpServletRequest request, HttpServletResponse response, String message) throws IOException {
         response.setContentType("text/html;charset=UTF-8");
         response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
         PrintWriter out = response.getWriter();
+        String contextPath = request.getContextPath();
 
         out.println("<!DOCTYPE html><html><head><title>Error</title>");
-        out.println("<link rel=\"stylesheet\" href=\"/s/en_US/84100/4dfd53/2/_/download/batch/com.atlassian.auiplugin:aui-css/com.atlassian.auiplugin:aui-css.css\" type=\"text/css\" />");
+        out.println("<link rel=\"stylesheet\" href=\"" + contextPath + "/s/en_US/84100/4dfd53/2/_/download/batch/com.atlassian.auiplugin:aui-css/com.atlassian.auiplugin:aui-css.css\" type=\"text/css\" />");
         out.println("</head><body class=\"aui-page-focused\">");
         out.println("<div id=\"content\"><div class=\"aui-page-panel\"><div class=\"aui-page-panel-inner\"><section class=\"aui-page-panel-content\">");
         out.println("<div class=\"aui-message aui-message-error\">");
         out.println("<p class=\"title\">Error Loading Security Report</p>");
         out.println("<p>" + escapeHtml(message) + "</p>");
         out.println("</div>");
-        out.println("<p><a href=\"/\" class=\"aui-button\">← Home</a></p>");
+        out.println("<p><a href=\"" + contextPath + "/\" class=\"aui-button\">← Home</a></p>");
         out.println("</section></div></div></div></body></html>");
     }
 

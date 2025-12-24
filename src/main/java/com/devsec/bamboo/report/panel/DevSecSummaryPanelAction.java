@@ -4,11 +4,11 @@ import com.atlassian.bamboo.resultsummary.ResultsSummary;
 import com.atlassian.plugin.PluginParseException;
 import com.atlassian.plugin.web.ContextProvider;
 import com.devsec.bamboo.report.model.DevSecReport;
-import com.devsec.bamboo.report.model.SeveritySummary;
 import com.devsec.bamboo.report.storage.DevSecReportStorage;
 
 import javax.inject.Inject;
 import javax.inject.Named;
+import javax.servlet.http.HttpServletRequest;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -35,6 +35,13 @@ public class DevSecSummaryPanelAction implements ContextProvider {
     public Map<String, Object> getContextMap(Map<String, Object> context) {
         Map<String, Object> result = new HashMap<>(context);
 
+        // Get context path from request
+        String contextPath = "";
+        Object reqObj = context.get("req");
+        if (reqObj instanceof HttpServletRequest) {
+            contextPath = ((HttpServletRequest) reqObj).getContextPath();
+        }
+
         // Try different context keys - Bamboo uses different keys in different contexts
         ResultsSummary resultsSummary = null;
         if (context.get("resultsSummary") != null) {
@@ -48,7 +55,7 @@ public class DevSecSummaryPanelAction implements ContextProvider {
             if (report != null) {
                 result.put("summary", report.getSummary());
                 result.put("hasSecurityReport", true);
-                result.put("securityTabUrl", "/plugins/servlet/devsec/security?buildKey=" + resultsSummary.getPlanResultKey().getKey());
+                result.put("securityTabUrl", contextPath + "/plugins/servlet/devsec/security?buildKey=" + resultsSummary.getPlanResultKey().getKey());
                 result.put("scannerCount", report.getScannersRun().size());
             } else {
                 result.put("hasSecurityReport", false);

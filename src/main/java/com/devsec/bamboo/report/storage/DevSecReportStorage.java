@@ -21,7 +21,7 @@ import javax.inject.Named;
  * Uses Bamboo's BandanaManager for persistent storage.
  */
 @Named
-public class DevSecReportStorage {
+public class DevSecReportStorage implements DevSecReportStorageService {
 
     private static final Logger log = LoggerFactory.getLogger(DevSecReportStorage.class);
     private static final String BANDANA_KEY_PREFIX = "devsec.report.";
@@ -39,6 +39,7 @@ public class DevSecReportStorage {
      * Stores a security report for a build context.
      * Stores under both job-level and chain-level keys for accessibility.
      */
+    @Override
     public void storeReport(BuildContext buildContext, DevSecReport report) {
         if (buildContext == null) {
             log.error("Cannot store report: buildContext is null");
@@ -105,6 +106,7 @@ public class DevSecReportStorage {
     /**
      * Retrieves a security report for a results summary.
      */
+    @Override
     @Nullable
     public DevSecReport getReport(ResultsSummary resultsSummary) {
         if (resultsSummary == null) {
@@ -135,6 +137,7 @@ public class DevSecReportStorage {
     /**
      * Checks if a security report exists for a results summary.
      */
+    @Override
     public boolean hasReport(ResultsSummary resultsSummary) {
         if (resultsSummary == null) {
             log.debug("hasReport called with null resultsSummary");
