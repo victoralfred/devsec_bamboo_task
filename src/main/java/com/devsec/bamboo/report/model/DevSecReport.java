@@ -8,6 +8,7 @@ import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
 
 /**
@@ -24,16 +25,16 @@ public class DevSecReport implements Serializable {
     private Set<String> scannersRun;
 
     public DevSecReport() {
-        this.findings = new ArrayList<>();
-        this.scannersRun = new HashSet<>();
+        this.findings = new CopyOnWriteArrayList<>();
+        this.scannersRun = Collections.synchronizedSet(new HashSet<>());
         this.scanTime = new Date();
     }
 
     private DevSecReport(Builder builder) {
         this.version = builder.version;
         this.scanTime = builder.scanTime != null ? builder.scanTime : new Date();
-        this.findings = builder.findings != null ? new ArrayList<>(builder.findings) : new ArrayList<>();
-        this.scannersRun = builder.scannersRun != null ? new HashSet<>(builder.scannersRun) : new HashSet<>();
+        this.findings = builder.findings != null ? new CopyOnWriteArrayList<>(builder.findings) : new CopyOnWriteArrayList<>();
+        this.scannersRun = builder.scannersRun != null ? Collections.synchronizedSet(new HashSet<>(builder.scannersRun)) : Collections.synchronizedSet(new HashSet<>());
         this.summary = SeveritySummary.fromFindings(this.findings);
     }
 
@@ -62,7 +63,7 @@ public class DevSecReport implements Serializable {
     }
 
     public void setFindings(List<DevSecFinding> findings) {
-        this.findings = findings != null ? new ArrayList<>(findings) : new ArrayList<>();
+        this.findings = findings != null ? new CopyOnWriteArrayList<>(findings) : new CopyOnWriteArrayList<>();
         this.summary = SeveritySummary.fromFindings(this.findings);
         updateScannersFromFindings();
     }
@@ -83,7 +84,7 @@ public class DevSecReport implements Serializable {
     }
 
     public void setScannersRun(Set<String> scannersRun) {
-        this.scannersRun = scannersRun != null ? new HashSet<>(scannersRun) : new HashSet<>();
+        this.scannersRun = scannersRun != null ? Collections.synchronizedSet(new HashSet<>(scannersRun)) : Collections.synchronizedSet(new HashSet<>());
     }
 
     /**
@@ -129,11 +130,13 @@ public class DevSecReport implements Serializable {
 
     /**
      * Adds a finding to the report.
+     * Thread-safe: uses thread-safe collections.
      */
     public void addFinding(DevSecFinding finding) {
         if (finding != null) {
             findings.add(finding);
-            summary = SeveritySummary.fromFindings(findings);
+            // Recalculate summary (CopyOnWriteArrayList makes this safe)
+            summary = SeveritySummary.fromFindings(new ArrayList<>(findings));
             if (finding.getScanner() != null) {
                 scannersRun.add(finding.getScanner());
             }
@@ -142,7 +145,9 @@ public class DevSecReport implements Serializable {
 
     private void updateScannersFromFindings() {
         scannersRun.clear();
-        for (DevSecFinding finding : findings) {
+        // Create a snapshot to avoid concurrent modification
+        List<DevSecFinding> findingsSnapshot = new ArrayList<>(findings);
+        for (DevSecFinding finding : findingsSnapshot) {
             if (finding.getScanner() != null) {
                 scannersRun.add(finding.getScanner());
             }

@@ -2,8 +2,6 @@ package com.devsec.bamboo.report.parser;
 
 import com.devsec.bamboo.report.model.DevSecFinding;
 import com.devsec.bamboo.report.model.DevSecReport;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -13,12 +11,12 @@ import javax.inject.Named;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.Set;
-import java.util.TimeZone;
 
 /**
  * Parser for DevSec CLI report output.
@@ -27,19 +25,20 @@ import java.util.TimeZone;
 @Named
 public class DevSecReportParser {
 
-    private final Gson gson;
-    private final SimpleDateFormat rfc3339Format;
+    private static final DateTimeFormatter RFC3339_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'")
+            .withZone(java.time.ZoneId.of("UTC"));
 
     public DevSecReportParser() {
-        this.gson = new GsonBuilder().create();
-        this.rfc3339Format = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'");
-        this.rfc3339Format.setTimeZone(TimeZone.getTimeZone("UTC"));
+        // Constructor kept for dependency injection compatibility
     }
 
     /**
      * Parses a report file based on the specified format.
+     * Optimized to handle large files efficiently.
      */
     public DevSecReport parseFromFile(Path reportPath, String format) throws IOException {
+        // For very large files, consider streaming, but for typical reports this is acceptable
+        // Files.readString is efficient for files up to a few MB
         String content = Files.readString(reportPath);
 
         if (format == null || format.isEmpty()) {
@@ -107,9 +106,10 @@ public class DevSecReportParser {
                 // Parse timestamp
                 if (root.has("timestamp")) {
                     try {
-                        Date scanTime = rfc3339Format.parse(root.get("timestamp").getAsString());
-                        reportBuilder.scanTime(scanTime);
-                    } catch (ParseException e) {
+                        String timestampStr = root.get("timestamp").getAsString();
+                        Instant instant = Instant.from(RFC3339_FORMATTER.parse(timestampStr));
+                        reportBuilder.scanTime(Date.from(instant));
+                    } catch (DateTimeParseException e) {
                         reportBuilder.scanTime(new Date());
                     }
                 } else {

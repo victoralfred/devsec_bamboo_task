@@ -40,6 +40,20 @@ public class PlatformDetector {
         }
     }
 
+    // Cache platform detection results (immutable after initialization)
+    private final OS cachedOS;
+    private final Arch cachedArch;
+    private final String cachedBinaryName;
+    private final String cachedArchiveExtension;
+
+    public PlatformDetector() {
+        // Initialize cached values once
+        this.cachedOS = detectOSInternal();
+        this.cachedArch = detectArchInternal();
+        this.cachedBinaryName = cachedOS == OS.WINDOWS ? "devsec.exe" : "devsec";
+        this.cachedArchiveExtension = cachedOS == OS.WINDOWS ? ".zip" : ".tar.gz";
+    }
+
     /**
      * Detects the current operating system.
      *
@@ -47,6 +61,23 @@ public class PlatformDetector {
      * @throws UnsupportedOperationException if the OS is not supported
      */
     public OS detectOS() {
+        return cachedOS;
+    }
+
+    /**
+     * Detects the current CPU architecture.
+     *
+     * @return the detected architecture
+     * @throws UnsupportedOperationException if the architecture is not supported
+     */
+    public Arch detectArch() {
+        return cachedArch;
+    }
+
+    /**
+     * Internal method to detect OS (called once during initialization).
+     */
+    private OS detectOSInternal() {
         String osName = System.getProperty("os.name").toLowerCase();
 
         if (osName.contains("linux")) {
@@ -61,12 +92,9 @@ public class PlatformDetector {
     }
 
     /**
-     * Detects the current CPU architecture.
-     *
-     * @return the detected architecture
-     * @throws UnsupportedOperationException if the architecture is not supported
+     * Internal method to detect architecture (called once during initialization).
      */
-    public Arch detectArch() {
+    private Arch detectArchInternal() {
         String arch = System.getProperty("os.arch").toLowerCase();
 
         if (arch.contains("amd64") || arch.contains("x86_64") || arch.equals("x64")) {
@@ -84,7 +112,7 @@ public class PlatformDetector {
      * @return "devsec.exe" for Windows, "devsec" for other platforms
      */
     public String getBinaryName() {
-        return detectOS() == OS.WINDOWS ? "devsec.exe" : "devsec";
+        return cachedBinaryName;
     }
 
     /**
@@ -93,7 +121,7 @@ public class PlatformDetector {
      * @return ".zip" for Windows, ".tar.gz" for other platforms
      */
     public String getArchiveExtension() {
-        return detectOS() == OS.WINDOWS ? ".zip" : ".tar.gz";
+        return cachedArchiveExtension;
     }
 
     /**
@@ -103,14 +131,10 @@ public class PlatformDetector {
      * @return the archive filename (e.g., "devsec_0.1.1_linux_amd64.tar.gz")
      */
     public String getArchiveFilename(String version) {
-        OS os = detectOS();
-        Arch arch = detectArch();
-        String ext = getArchiveExtension();
-
         return String.format("devsec_%s_%s_%s%s",
                 version,
-                os.getValue(),
-                arch.getValue(),
-                ext);
+                cachedOS.getValue(),
+                cachedArch.getValue(),
+                cachedArchiveExtension);
     }
 }

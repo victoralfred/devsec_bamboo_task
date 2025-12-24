@@ -27,14 +27,13 @@ public class DevSecReportStorage implements DevSecReportStorageService {
 
     private static final Logger log = LoggerFactory.getLogger(DevSecReportStorage.class);
     private static final String BANDANA_KEY_PREFIX = "devsec.report.";
+    private static final Gson GSON = new GsonBuilder().setDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'").create();
 
     private final BandanaManager bandanaManager;
-    private final Gson gson;
 
     @Inject
     public DevSecReportStorage(@ComponentImport BandanaManager bandanaManager) {
         this.bandanaManager = bandanaManager;
-        this.gson = new GsonBuilder().setDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'").create();
     }
 
     /**
@@ -54,7 +53,7 @@ public class DevSecReportStorage implements DevSecReportStorageService {
 
         try {
             PlanResultKey planResultKey = buildContext.getPlanResultKey();
-            String reportJson = gson.toJson(report);
+            String reportJson = GSON.toJson(report);
 
             log.info("Storing DevSec report for build: {} (JSON size: {} bytes)",
                     planResultKey, reportJson.length());
@@ -122,14 +121,20 @@ public class DevSecReportStorage implements DevSecReportStorageService {
 
             log.debug("Retrieving DevSec report for: {}", planResultKey);
 
-            String reportJson = (String) bandanaManager.getValue(PlanAwareBandanaContext.GLOBAL_CONTEXT, bandanaKey);
-            if (reportJson == null || reportJson.isEmpty()) {
-                log.debug("No DevSec report found in Bandana for: {}", planResultKey);
+            Object value = bandanaManager.getValue(PlanAwareBandanaContext.GLOBAL_CONTEXT, bandanaKey);
+            if (!(value instanceof String)) {
+                log.debug("No DevSec report found in Bandana for: {} (value is not a String)", planResultKey);
+                return null;
+            }
+            
+            String reportJson = (String) value;
+            if (reportJson.isEmpty()) {
+                log.debug("No DevSec report found in Bandana for: {} (empty string)", planResultKey);
                 return null;
             }
 
             log.debug("Found DevSec report for: {} (size: {} bytes)", planResultKey, reportJson.length());
-            return gson.fromJson(reportJson, DevSecReport.class);
+            return GSON.fromJson(reportJson, DevSecReport.class);
         } catch (Exception e) {
             log.error("Failed to retrieve DevSec report for {}", resultsSummary.getPlanResultKey(), e);
             return null;
@@ -150,8 +155,8 @@ public class DevSecReportStorage implements DevSecReportStorageService {
             PlanResultKey planResultKey = resultsSummary.getPlanResultKey();
             String bandanaKey = BANDANA_KEY_PREFIX + planResultKey.getKey();
 
-            String reportJson = (String) bandanaManager.getValue(PlanAwareBandanaContext.GLOBAL_CONTEXT, bandanaKey);
-            boolean hasReport = reportJson != null && !reportJson.isEmpty();
+            Object value = bandanaManager.getValue(PlanAwareBandanaContext.GLOBAL_CONTEXT, bandanaKey);
+            boolean hasReport = value instanceof String && !((String) value).isEmpty();
             log.info("hasReport check for {} (key: {}): {}", planResultKey, bandanaKey, hasReport);
             return hasReport;
         } catch (Exception e) {

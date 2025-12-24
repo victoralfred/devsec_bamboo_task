@@ -94,7 +94,7 @@ public class DevSecTaskConfigurator extends AbstractTaskConfigurator {
         String frameworksStr = config.getOrDefault(CFG_COMPLIANCE_FRAMEWORKS, "");
         List<String> frameworks = frameworksStr.isEmpty()
                 ? Collections.emptyList()
-                : Arrays.asList(frameworksStr.split(","));
+                : new ArrayList<>(Arrays.asList(frameworksStr.split(",")));
         context.put(CFG_COMPLIANCE_FRAMEWORKS, frameworks);
 
         context.put(CFG_REPORT_ENABLED,

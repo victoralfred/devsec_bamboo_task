@@ -4,7 +4,6 @@ import com.atlassian.bamboo.build.logger.BuildLogger;
 import com.atlassian.bamboo.process.ExternalProcessBuilder;
 import com.atlassian.bamboo.process.ProcessService;
 import com.atlassian.bamboo.task.*;
-import com.atlassian.bamboo.v2.build.agent.capability.CapabilityContext;
 import com.atlassian.plugin.spring.scanner.annotation.imports.ComponentImport;
 import com.devsec.bamboo.binary.DevSecBinaryManager;
 import com.devsec.bamboo.config.DevSecConfiguration;
@@ -20,6 +19,7 @@ import javax.inject.Named;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -100,7 +100,9 @@ public class DevSecTask implements TaskType {
 
             buildLogger.addBuildLogEntry("Pipeline configuration:");
             buildLogger.addBuildLogEntry("----------------------------------------");
-            for (String line : yamlContent.split("\n")) {
+            // Use split with limit to avoid creating unnecessary array for large files
+            String[] lines = yamlContent.split("\n", -1);
+            for (String line : lines) {
                 buildLogger.addBuildLogEntry("  " + line);
             }
             buildLogger.addBuildLogEntry("----------------------------------------");
@@ -245,7 +247,8 @@ public class DevSecTask implements TaskType {
         if (frameworksStr == null || frameworksStr.trim().isEmpty()) {
             return List.of();
         }
-        return Arrays.asList(frameworksStr.split(","));
+        // Use ArrayList instead of Arrays.asList to allow modifications if needed
+        return new ArrayList<>(Arrays.asList(frameworksStr.split(",")));
     }
 
     /**

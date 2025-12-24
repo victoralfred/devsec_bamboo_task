@@ -308,16 +308,6 @@ public class SecurityReportServlet extends HttpServlet {
                ".aui-lozenge-success { background: #26de81 !important; color: white !important; }\n";
     }
 
-    private String getSeverityLozengeClass(String severity) {
-        if (severity == null) return "";
-        switch (severity.toLowerCase()) {
-            case "critical": return "error";
-            case "high": return "moved";
-            case "medium": return "current";
-            case "low": return "success";
-            default: return "";
-        }
-    }
 
     private String escapeHtml(String text) {
         if (text == null) return "";

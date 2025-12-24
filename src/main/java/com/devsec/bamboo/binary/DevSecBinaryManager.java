@@ -13,7 +13,10 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -47,6 +50,8 @@ public class DevSecBinaryManager {
 
     private final PlatformDetector platformDetector;
     private final Path cacheDirectory;
+    // Synchronize downloads per version to prevent race conditions
+    private final ConcurrentHashMap<String, ReentrantLock> downloadLocks = new ConcurrentHashMap<>();
 
     @Inject
     public DevSecBinaryManager(PlatformDetector platformDetector) {
@@ -104,9 +109,22 @@ public class DevSecBinaryManager {
             return cachedBinary;
         }
 
-        // 4. Download binary
+        // 4. Download binary with synchronization to prevent race conditions
         log.info("Downloading DevSec {} ...", targetVersion);
-        return downloadBinary(targetVersion);
+        ReentrantLock lock = downloadLocks.computeIfAbsent(targetVersion, k -> new ReentrantLock());
+        lock.lock();
+        try {
+            // Double-check after acquiring lock (another thread might have downloaded it)
+            if (Files.isExecutable(cachedBinary)) {
+                log.info("Binary was downloaded by another thread, using: {}", cachedBinary);
+                return cachedBinary;
+            }
+            return downloadBinary(targetVersion);
+        } finally {
+            lock.unlock();
+            // Clean up lock after download completes (keep map size bounded)
+            downloadLocks.remove(targetVersion, lock);
+        }
     }
 
     /**
@@ -160,9 +178,11 @@ public class DevSecBinaryManager {
                     throw new IOException("GitHub API returned status: " + responseCode);
                 }
 
-                try (BufferedReader reader = new BufferedReader(
-                        new InputStreamReader(conn.getInputStream()))) {
-                    StringBuilder response = new StringBuilder();
+                try (InputStream inputStream = conn.getInputStream();
+                     BufferedReader reader = new BufferedReader(
+                             new InputStreamReader(inputStream, java.nio.charset.StandardCharsets.UTF_8))) {
+                    // Use StringBuilder with initial capacity for better performance
+                    StringBuilder response = new StringBuilder(512);
                     String line;
                     while ((line = reader.readLine()) != null) {
                         response.append(line);
@@ -401,18 +421,22 @@ public class DevSecBinaryManager {
 
     /**
      * Clears the binary cache.
+     * Optimized to delete files in reverse order (deepest first) without sorting overhead.
      */
     public void clearCache() throws IOException {
         if (Files.exists(cacheDirectory)) {
-            Files.walk(cacheDirectory)
-                    .sorted((a, b) -> b.compareTo(a))
-                    .forEach(path -> {
-                        try {
-                            Files.delete(path);
-                        } catch (IOException e) {
-                            log.warn("Failed to delete: {}", path);
-                        }
-                    });
+            try (var stream = Files.walk(cacheDirectory)) {
+                // Collect paths first, then delete in reverse order
+                List<Path> paths = stream.toList();
+                // Delete in reverse order (files before directories)
+                for (int i = paths.size() - 1; i >= 0; i--) {
+                    try {
+                        Files.delete(paths.get(i));
+                    } catch (IOException e) {
+                        log.warn("Failed to delete: {}", paths.get(i), e);
+                    }
+                }
+            }
         }
     }
 }
