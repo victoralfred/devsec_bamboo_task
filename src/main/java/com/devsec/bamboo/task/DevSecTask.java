@@ -244,9 +244,9 @@ public class DevSecTask implements TaskType {
                 .reportEnabled(Boolean.parseBoolean(
                         config.getOrDefault(DevSecTaskConfigurator.CFG_REPORT_ENABLED, "true")))
                 .reportFormat(
-                        config.getOrDefault(DevSecTaskConfigurator.CFG_REPORT_FORMAT, "markdown"))
+                        config.getOrDefault(DevSecTaskConfigurator.CFG_REPORT_FORMAT, "json"))
                 .reportOutput(
-                        config.getOrDefault(DevSecTaskConfigurator.CFG_REPORT_OUTPUT, "security-report.md"))
+                        config.getOrDefault(DevSecTaskConfigurator.CFG_REPORT_OUTPUT, "security-report.json"))
                 .pipelineTimeout(
                         config.getOrDefault(DevSecTaskConfigurator.CFG_TIMEOUT, "30m"))
                 .failFast(Boolean.parseBoolean(

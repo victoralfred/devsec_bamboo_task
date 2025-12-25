@@ -111,7 +111,7 @@ public class PipelineConfigGenerator {
         if (config.isReportEnabled()) {
             String format = config.getReportFormat();
             if (format == null || format.isEmpty()) {
-                format = "markdown";
+                format = "json";
             }
 
             String output = config.getReportOutput();
