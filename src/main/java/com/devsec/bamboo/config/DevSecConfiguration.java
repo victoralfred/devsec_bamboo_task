@@ -133,10 +133,10 @@ public class DevSecConfiguration {
         private boolean complianceEnabled = false;
         private List<String> complianceFrameworks = new ArrayList<>();
         private boolean reportEnabled = true;
-        private String reportFormat = "markdown";
-        private String reportOutput = "security-report.md";
+        private String reportFormat = "json";
+        private String reportOutput = "security-report.json";
         private String pipelineTimeout = "30m";
-        private boolean failFast = true;
+        private boolean failFast = false;
         private String devsecVersion = "latest";
         private String binaryPath = "";
 

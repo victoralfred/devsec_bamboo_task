@@ -95,9 +95,18 @@
     </div>
 
     <div class="field-group">
-        [@ww.checkbox labelKey='devsec.failfast' name='failFast' /]
-        <div class="description">Stop execution on first failure</div>
+        [@ww.checkbox labelKey='devsec.failfast' name='failFast' toggle='true' /]
+        <div class="description">Stop execution on first stage failure</div>
     </div>
+
+    [@ui.bambooSection dependsOn='failFast' showOn='true']
+        <div class="aui-message aui-message-warning">
+            <p class="title"><strong>Warning</strong></p>
+            <p>When enabled, if any stage fails (e.g., policy check finds high severity issues),
+            the pipeline will stop immediately. This means the report stage may not run and
+            security findings will only be visible in the build log, not in the Security tab.</p>
+        </div>
+    [/@ui.bambooSection]
 </div>
 
 [#-- Binary Configuration --]

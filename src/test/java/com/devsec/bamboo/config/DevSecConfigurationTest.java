@@ -24,10 +24,10 @@ public class DevSecConfigurationTest {
         assertEquals("high", config.getFailOnSeverity());
         assertFalse("Compliance should be disabled by default", config.isComplianceEnabled());
         assertTrue("Report should be enabled by default", config.isReportEnabled());
-        assertEquals("markdown", config.getReportFormat());
-        assertEquals("security-report.md", config.getReportOutput());
+        assertEquals("json", config.getReportFormat());
+        assertEquals("security-report.json", config.getReportOutput());
         assertEquals("30m", config.getPipelineTimeout());
-        assertTrue("Fail fast should be enabled by default", config.isFailFast());
+        assertFalse("Fail fast should be disabled by default", config.isFailFast());
         assertEquals("latest", config.getDevsecVersion());
     }
 

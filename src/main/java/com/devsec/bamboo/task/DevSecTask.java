@@ -250,7 +250,7 @@ public class DevSecTask implements TaskType {
                 .pipelineTimeout(
                         config.getOrDefault(DevSecTaskConfigurator.CFG_TIMEOUT, "30m"))
                 .failFast(Boolean.parseBoolean(
-                        config.getOrDefault(DevSecTaskConfigurator.CFG_FAIL_FAST, "true")))
+                        config.getOrDefault(DevSecTaskConfigurator.CFG_FAIL_FAST, "false")))
                 .devsecVersion(
                         config.getOrDefault(DevSecTaskConfigurator.CFG_DEVSEC_VERSION, "latest"))
                 .binaryPath(

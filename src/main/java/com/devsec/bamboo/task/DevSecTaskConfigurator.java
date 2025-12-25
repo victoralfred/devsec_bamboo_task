@@ -61,7 +61,7 @@ public class DevSecTaskConfigurator extends AbstractTaskConfigurator {
         context.put(CFG_REPORT_FORMAT, "json");
         context.put(CFG_REPORT_OUTPUT, "security-report.json");
         context.put(CFG_TIMEOUT, "30m");
-        context.put(CFG_FAIL_FAST, true);
+        context.put(CFG_FAIL_FAST, false);
         context.put(CFG_DEVSEC_VERSION, "latest");
         context.put(CFG_BINARY_PATH, "");
 
@@ -106,7 +106,7 @@ public class DevSecTaskConfigurator extends AbstractTaskConfigurator {
         context.put(CFG_TIMEOUT,
                 config.getOrDefault(CFG_TIMEOUT, "30m"));
         context.put(CFG_FAIL_FAST,
-                Boolean.parseBoolean(config.getOrDefault(CFG_FAIL_FAST, "true")));
+                Boolean.parseBoolean(config.getOrDefault(CFG_FAIL_FAST, "false")));
         context.put(CFG_DEVSEC_VERSION,
                 config.getOrDefault(CFG_DEVSEC_VERSION, "latest"));
         context.put(CFG_BINARY_PATH,
