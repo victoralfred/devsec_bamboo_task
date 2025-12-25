@@ -106,7 +106,8 @@ public class PipelineConfigGenerator {
             }
         }
 
-        // Add report stage (depends on compliance, policy, or scan stages)
+        // Add report stage (depends on scan stages directly, not policy/compliance)
+        // This ensures reports are generated even when policy fails
         if (config.isReportEnabled()) {
             String format = config.getReportFormat();
             if (format == null || format.isEmpty()) {
@@ -119,9 +120,7 @@ public class PipelineConfigGenerator {
             }
 
             StageBuilder reportBuilder = StageBuilder.report(format, output);
-            if (lastStageName != null) {
-                reportBuilder.dependsOn(lastStageName);
-            } else if (!scanStageNames.isEmpty()) {
+            if (!scanStageNames.isEmpty()) {
                 reportBuilder.dependsOn(scanStageNames);
             }
             stages.add(reportBuilder.build());
