@@ -71,6 +71,7 @@ public class StageBuilder {
         return new StageBuilder()
                 .name("policy-check")
                 .kind("policy")
+                .config("policy_dir", "./policies")
                 .config("fail_on", failOn);
     }
 

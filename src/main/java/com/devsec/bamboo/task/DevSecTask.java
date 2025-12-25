@@ -8,6 +8,7 @@ import com.atlassian.plugin.spring.scanner.annotation.imports.ComponentImport;
 import com.devsec.bamboo.binary.DevSecBinaryManager;
 import com.devsec.bamboo.config.DevSecConfiguration;
 import com.devsec.bamboo.config.PipelineConfigGenerator;
+import com.devsec.bamboo.config.PolicyGenerator;
 import com.devsec.bamboo.exception.BinaryNotFoundException;
 import com.devsec.bamboo.report.model.DevSecReport;
 import com.devsec.bamboo.report.parser.DevSecReportParser;
@@ -36,6 +37,7 @@ public class DevSecTask implements TaskType {
     private final ProcessService processService;
     private final DevSecBinaryManager binaryManager;
     private final PipelineConfigGenerator configGenerator;
+    private final PolicyGenerator policyGenerator;
     private final DevSecReportParser reportParser;
     private final DevSecReportStorage reportStorage;
 
@@ -43,11 +45,13 @@ public class DevSecTask implements TaskType {
     public DevSecTask(@ComponentImport ProcessService processService,
                       DevSecBinaryManager binaryManager,
                       PipelineConfigGenerator configGenerator,
+                      PolicyGenerator policyGenerator,
                       DevSecReportParser reportParser,
                       DevSecReportStorage reportStorage) {
         this.processService = processService;
         this.binaryManager = binaryManager;
         this.configGenerator = configGenerator;
+        this.policyGenerator = policyGenerator;
         this.reportParser = reportParser;
         this.reportStorage = reportStorage;
     }
@@ -107,7 +111,21 @@ public class DevSecTask implements TaskType {
             }
             buildLogger.addBuildLogEntry("----------------------------------------");
 
-            // 5. Validate pipeline (dry run)
+            // 5. Create policy files if policy evaluation is enabled
+            if (devSecConfig.isPolicyEnabled()) {
+                buildLogger.addBuildLogEntry("Creating policy files...");
+                Path policiesDir = workingDir.resolve("policies");
+                Files.createDirectories(policiesDir);
+
+                String policyContent = policyGenerator.generateSecurityPolicy(devSecConfig.getFailOnSeverity());
+                Path policyFile = policiesDir.resolve("security.rego");
+                Files.writeString(policyFile, policyContent);
+
+                buildLogger.addBuildLogEntry("Policy file created: " + policyFile.getFileName());
+                buildLogger.addBuildLogEntry("Fail-on severity: " + devSecConfig.getFailOnSeverity());
+            }
+
+            // 6. Validate pipeline (dry run)
             buildLogger.addBuildLogEntry("Validating pipeline...");
             int validateExitCode = executeCommand(taskContext, buildLogger, Arrays.asList(
                     binary.toString(),
@@ -123,7 +141,7 @@ public class DevSecTask implements TaskType {
             }
             buildLogger.addBuildLogEntry("Pipeline validation passed");
 
-            // 6. Execute pipeline
+            // 7. Execute pipeline
             buildLogger.addBuildLogEntry("Executing security pipeline...");
             int runExitCode = executeCommand(taskContext, buildLogger, Arrays.asList(
                     binary.toString(),
@@ -132,7 +150,7 @@ public class DevSecTask implements TaskType {
                     workingDir.toString()
             ), workingDir);
 
-            // 7. Process results
+            // 8. Process results
             if (runExitCode == 0) {
                 buildLogger.addBuildLogEntry("========================================");
                 buildLogger.addBuildLogEntry("Security scan completed successfully");
