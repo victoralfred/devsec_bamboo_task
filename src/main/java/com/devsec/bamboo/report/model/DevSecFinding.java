@@ -152,17 +152,31 @@ public class DevSecFinding implements Serializable {
         }
     }
 
+    /**
+     * Generates a content hash for deduplication.
+     * Based on: title, description, filePath, startLine, severity
+     */
+    public String getContentHash() {
+        return String.valueOf(Objects.hash(
+            title != null ? title.toLowerCase() : "",
+            description != null ? description.toLowerCase() : "",
+            filePath != null ? filePath.toLowerCase() : "",
+            startLine,
+            severity != null ? severity.toLowerCase() : ""
+        ));
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         DevSecFinding that = (DevSecFinding) o;
-        return Objects.equals(id, that.id);
+        return Objects.equals(getContentHash(), that.getContentHash());
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(id);
+        return getContentHash().hashCode();
     }
 
     @Override

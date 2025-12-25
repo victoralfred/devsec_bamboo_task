@@ -9,6 +9,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.LinkedHashMap;
 import java.util.stream.Collectors;
 
 /**
@@ -119,6 +120,37 @@ public class DevSecReport implements Serializable {
                 .sorted(Comparator.comparingInt(DevSecFinding::getSeverityLevel)
                         .thenComparing(f -> f.getFilePath() != null ? f.getFilePath() : ""))
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Returns unique findings (deduplicated by content hash).
+     * Uses LinkedHashMap to preserve insertion order.
+     */
+    public List<DevSecFinding> getUniqueFindings() {
+        return new ArrayList<>(findings.stream()
+                .collect(Collectors.toMap(
+                    DevSecFinding::getContentHash,
+                    f -> f,
+                    (existing, replacement) -> existing,
+                    LinkedHashMap::new))
+                .values());
+    }
+
+    /**
+     * Returns unique findings sorted by severity (critical first).
+     */
+    public List<DevSecFinding> getUniqueFindingsSortedBySeverity() {
+        return getUniqueFindings().stream()
+                .sorted(Comparator.comparingInt(DevSecFinding::getSeverityLevel)
+                        .thenComparing(f -> f.getFilePath() != null ? f.getFilePath() : ""))
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Returns the count of unique findings.
+     */
+    public int getUniqueFindingsCount() {
+        return getUniqueFindings().size();
     }
 
     /**
