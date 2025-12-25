@@ -25,7 +25,7 @@
               class="com.devsec.bamboo.task.DevSecTask">
         <description>Run DevSec security pipeline with configurable scanners, policy evaluation, and compliance mapping.</description>
         <configuration class="com.devsec.bamboo.task.DevSecTaskConfigurator"/>
-        <category name="security"/>
+        <category name="test"/>
         <capabilityDefaultsHelper class="com.devsec.bamboo.task.DevSecCapabilityDefaultsHelper"/>
         <resource type="freemarker" name="edit" location="templates/editDevSecTask.ftl"/>
         <resource type="freemarker" name="view" location="templates/viewDevSecTask.ftl"/>

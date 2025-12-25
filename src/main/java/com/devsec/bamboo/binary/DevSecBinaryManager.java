@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -425,7 +426,7 @@ public class DevSecBinaryManager {
      */
     public void clearCache() throws IOException {
         if (Files.exists(cacheDirectory)) {
-            try (var stream = Files.walk(cacheDirectory)) {
+            try (Stream<Path> stream = Files.walk(cacheDirectory)) {
                 // Collect paths first, then delete in reverse order
                 List<Path> paths = stream.toList();
                 // Delete in reverse order (files before directories)

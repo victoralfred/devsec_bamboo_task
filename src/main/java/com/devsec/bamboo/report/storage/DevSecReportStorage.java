@@ -1,5 +1,12 @@
 package com.devsec.bamboo.report.storage;
 
+import javax.inject.Inject;
+import javax.inject.Named;
+
+import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.atlassian.bamboo.bandana.PlanAwareBandanaContext;
 import com.atlassian.bamboo.plan.PlanResultKey;
 import com.atlassian.bamboo.resultsummary.ResultsSummary;
@@ -10,12 +17,6 @@ import com.atlassian.plugin.spring.scanner.annotation.imports.ComponentImport;
 import com.devsec.bamboo.report.model.DevSecReport;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import org.jetbrains.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-import javax.inject.Inject;
-import javax.inject.Named;
 
 /**
  * Storage service for DevSec security reports.
