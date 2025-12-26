@@ -1,12 +1,12 @@
 package com.devsec.bamboo.config;
 
-import jakarta.inject.Named;
+import org.springframework.stereotype.Component;
 
 /**
  * Generates OPA Rego policy files based on user configuration.
  * Creates policies that enforce severity thresholds for security findings.
  */
-@Named
+@Component
 public class PolicyGenerator {
 
     private static final String POLICY_HEADER = """

@@ -1,13 +1,5 @@
 package com.devsec.bamboo.report.parser;
 
-import com.devsec.bamboo.report.model.DevSecFinding;
-import com.devsec.bamboo.report.model.DevSecReport;
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-
-import jakarta.inject.Named;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -18,11 +10,20 @@ import java.util.Date;
 import java.util.HashSet;
 import java.util.Set;
 
+import org.springframework.stereotype.Component;
+
+import com.devsec.bamboo.report.model.DevSecFinding;
+import com.devsec.bamboo.report.model.DevSecReport;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
 /**
  * Parser for DevSec CLI report output.
  * Supports JSON and SARIF 2.1.0 formats.
  */
-@Named
+@Component
 public class DevSecReportParser {
 
     private static final DateTimeFormatter RFC3339_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'")

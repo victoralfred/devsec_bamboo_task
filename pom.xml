@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>com.devsec.bamboo</groupId>
     <artifactId>devsec-bamboo-plugin</artifactId>
-    <version>1.0.1-SNAPSHOT</version>
+    <version>1.0.0</version>
 
     <organization>
         <name>DevSec</name>
@@ -209,6 +209,7 @@
                             org.brotli.dec.*;resolution:="optional",
                             org.tukaani.xz.*;resolution:="optional",
                             org.objectweb.asm.*;resolution:="optional",
+                            com.atlassian.applinks.*;resolution:="optional",
                             *,
                         </Import-Package>
                         <Spring-Context>*</Spring-Context>

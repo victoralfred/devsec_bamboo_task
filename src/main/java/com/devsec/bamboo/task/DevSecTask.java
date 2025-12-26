@@ -5,6 +5,7 @@ import com.atlassian.bamboo.process.ExternalProcessBuilder;
 import com.atlassian.bamboo.process.ProcessService;
 import com.atlassian.bamboo.task.*;
 import com.atlassian.plugin.spring.scanner.annotation.imports.ComponentImport;
+import com.atlassian.sal.api.component.ComponentLocator;
 import com.devsec.bamboo.binary.DevSecBinaryManager;
 import com.devsec.bamboo.config.DevSecConfiguration;
 import com.devsec.bamboo.config.PipelineConfigGenerator;
@@ -13,11 +14,12 @@ import com.devsec.bamboo.exception.BinaryNotFoundException;
 import com.devsec.bamboo.jira.service.AutoResolutionService;
 import com.devsec.bamboo.report.model.DevSecReport;
 import com.devsec.bamboo.report.parser.DevSecReportParser;
-import com.devsec.bamboo.report.storage.DevSecReportStorage;
+import com.devsec.bamboo.report.storage.DevSecReportStorageService;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import jakarta.inject.Inject;
-import jakarta.inject.Named;
+import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -29,8 +31,9 @@ import java.util.Map;
 /**
  * DevSec security scan task implementation.
  * Executes the DevSec security pipeline during Bamboo builds.
+ * Storage and auto-resolution services are loaded lazily for remote agent compatibility.
  */
-@Named
+@Component
 public class DevSecTask implements TaskType {
 
     private static final String PIPELINE_CONFIG_FILE = ".devsec-bamboo.yml";
@@ -40,24 +43,54 @@ public class DevSecTask implements TaskType {
     private final PipelineConfigGenerator configGenerator;
     private final PolicyGenerator policyGenerator;
     private final DevSecReportParser reportParser;
-    private final DevSecReportStorage reportStorage;
-    private final AutoResolutionService autoResolutionService;
+
+    private volatile DevSecReportStorageService reportStorage;
+    private volatile AutoResolutionService autoResolutionService;
+    private volatile boolean servicesLookupAttempted = false;
 
     @Inject
     public DevSecTask(@ComponentImport ProcessService processService,
                       DevSecBinaryManager binaryManager,
                       PipelineConfigGenerator configGenerator,
                       PolicyGenerator policyGenerator,
-                      DevSecReportParser reportParser,
-                      DevSecReportStorage reportStorage,
-                      AutoResolutionService autoResolutionService) {
+                      DevSecReportParser reportParser) {
         this.processService = processService;
         this.binaryManager = binaryManager;
         this.configGenerator = configGenerator;
         this.policyGenerator = policyGenerator;
         this.reportParser = reportParser;
-        this.reportStorage = reportStorage;
-        this.autoResolutionService = autoResolutionService;
+    }
+
+    @Nullable
+    private DevSecReportStorageService getReportStorage() {
+        initServicesIfNeeded();
+        return reportStorage;
+    }
+
+    @Nullable
+    private AutoResolutionService getAutoResolutionService() {
+        initServicesIfNeeded();
+        return autoResolutionService;
+    }
+
+    private void initServicesIfNeeded() {
+        if (!servicesLookupAttempted) {
+            synchronized (this) {
+                if (!servicesLookupAttempted) {
+                    try {
+                        reportStorage = ComponentLocator.getComponent(DevSecReportStorageService.class);
+                    } catch (Exception e) {
+                        // Not available on remote agents
+                    }
+                    try {
+                        autoResolutionService = ComponentLocator.getComponent(AutoResolutionService.class);
+                    } catch (Exception e) {
+                        // Not available on remote agents
+                    }
+                    servicesLookupAttempted = true;
+                }
+            }
+        }
     }
 
     @NotNull
@@ -180,10 +213,10 @@ public class DevSecTask implements TaskType {
                 }
 
                 // Process auto-resolution for Jira mappings
-                if (storedReport != null) {
+                if (storedReport != null && getAutoResolutionService() != null) {
                     String buildKey = taskContext.getBuildContext().getPlanResultKey().getKey();
                     try {
-                        autoResolutionService.processSuccessfulBuild(buildKey, storedReport, true);
+                        getAutoResolutionService().processSuccessfulBuild(buildKey, storedReport, true);
                         buildLogger.addBuildLogEntry("[DevSec] Jira auto-resolution check completed");
                     } catch (Exception e) {
                         // Don't fail the build if auto-resolution fails
@@ -301,9 +334,28 @@ public class DevSecTask implements TaskType {
                 buildLogger.addBuildLogEntry("[DevSec] Findings count: " + report.getFindings().size());
                 buildLogger.addBuildLogEntry("[DevSec] Scanners run: " + report.getScannersRun());
 
-                buildLogger.addBuildLogEntry("[DevSec] Storing report to build context...");
-                reportStorage.storeReport(taskContext.getBuildContext(), report);
-                buildLogger.addBuildLogEntry("[DevSec] Report stored successfully");
+                // Store report to CustomBuildData (syncs from agent to server)
+                try {
+                    String reportJson = new com.google.gson.GsonBuilder()
+                            .setDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'")
+                            .create()
+                            .toJson(report);
+
+                    // Store in CustomBuildData - this syncs back to server from remote agents
+                    taskContext.getBuildContext().getBuildResult()
+                            .getCustomBuildData()
+                            .put("devsec.report", reportJson);
+                    buildLogger.addBuildLogEntry("[DevSec] Report stored to build data (size: " + reportJson.length() + " bytes)");
+
+                    // Also store to BandanaManager if available (server-side only, for faster retrieval)
+                    DevSecReportStorageService storage = getReportStorage();
+                    if (storage != null) {
+                        storage.storeReport(taskContext.getBuildContext(), report);
+                        buildLogger.addBuildLogEntry("[DevSec] Report also stored to Bandana");
+                    }
+                } catch (Exception e) {
+                    buildLogger.addErrorLogEntry("[DevSec] Failed to store report: " + e.getMessage());
+                }
 
                 // Log summary
                 int total = report.getSummary().getTotal();

@@ -1,31 +1,44 @@
 package com.devsec.bamboo.jira.service;
 
-import com.devsec.bamboo.jira.model.JiraIssueMapping;
-import com.devsec.bamboo.jira.storage.JiraMappingStorageService;
-import com.devsec.bamboo.report.model.DevSecFinding;
-import com.devsec.bamboo.report.model.DevSecReport;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-import jakarta.inject.Inject;
-import jakarta.inject.Named;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+import com.atlassian.sal.api.component.ComponentLocator;
+import com.devsec.bamboo.jira.model.JiraIssueMapping;
+import com.devsec.bamboo.jira.storage.JiraMappingStorageService;
+import com.devsec.bamboo.report.model.DevSecFinding;
+import com.devsec.bamboo.report.model.DevSecReport;
+
 /**
  * Handles auto-resolution of Jira mappings when findings disappear from successful builds.
+ * JiraMappingStorageService is loaded lazily via ComponentLocator for remote agent compatibility.
  */
-@Named
+@Component
 public class AutoResolutionService {
 
     private static final Logger log = LoggerFactory.getLogger(AutoResolutionService.class);
 
-    private final JiraMappingStorageService mappingStorage;
+    private volatile JiraMappingStorageService mappingStorage;
+    private volatile boolean serviceLookupAttempted = false;
 
-    @Inject
-    public AutoResolutionService(JiraMappingStorageService mappingStorage) {
-        this.mappingStorage = mappingStorage;
+    private JiraMappingStorageService getMappingStorage() {
+        if (!serviceLookupAttempted) {
+            synchronized (this) {
+                if (!serviceLookupAttempted) {
+                    try {
+                        mappingStorage = ComponentLocator.getComponent(JiraMappingStorageService.class);
+                    } catch (Exception e) {
+                        log.debug("JiraMappingStorageService not available: {}", e.getMessage());
+                    }
+                    serviceLookupAttempted = true;
+                }
+            }
+        }
+        return mappingStorage;
     }
 
     /**
@@ -38,6 +51,12 @@ public class AutoResolutionService {
      */
     public void processSuccessfulBuild(String buildKey, DevSecReport report,
                                         boolean buildSuccessful) {
+        JiraMappingStorageService storage = getMappingStorage();
+        if (storage == null) {
+            log.debug("Mapping storage not available, skipping auto-resolution");
+            return;
+        }
+
         if (report == null) {
             log.debug("No report to process for build: {}", buildKey);
             return;
@@ -52,7 +71,7 @@ public class AutoResolutionService {
 
         // Update lastSeenInBuildKey for existing findings
         for (String hash : currentHashes) {
-            mappingStorage.updateLastSeenBuild(hash, buildKey);
+            storage.updateLastSeenBuild(hash, buildKey);
         }
 
         // Only clean up resolved mappings if build was successful
@@ -62,7 +81,7 @@ public class AutoResolutionService {
         }
 
         // Check for resolved mappings that should be cleaned up
-        List<JiraIssueMapping> resolvedMappings = mappingStorage.getResolvedMappings();
+        List<JiraIssueMapping> resolvedMappings = storage.getResolvedMappings();
 
         int cleanedUp = 0;
         for (JiraIssueMapping mapping : resolvedMappings) {
@@ -74,7 +93,7 @@ public class AutoResolutionService {
                         mapping.getContentHash(), mapping.getJiraIssueKey(), buildKey);
 
                 // Delete the mapping
-                mappingStorage.deleteMapping(mapping.getContentHash());
+                storage.deleteMapping(mapping.getContentHash());
                 cleanedUp++;
             }
         }

@@ -3,8 +3,8 @@
         <description>${project.description}</description>
         <version>${project.version}</version>
         <vendor name="${project.organization.name}" url="${project.organization.url}"/>
-        <param name="plugin-icon">images/pluginIcon.svg</param>
-        <param name="plugin-logo">images/pluginLogo.svg</param>
+        <param name="plugin-icon">images/pluginIcon.png</param>
+        <param name="plugin-logo">images/pluginLogo.png</param>
         <param name="atlassian-data-center-status">compatible</param>
         <param name="atlassian-data-center-compatible">true</param>
         <param name="atlassian-licensing-enabled">false</param>
@@ -95,5 +95,13 @@
             <schedule cron-expression="0 */5 * * * ?"/>
         </job>
     </scheduled-jobs>
+
+    <!-- Server-side build processor to store DevSec reports after build returns from agent -->
+    <buildProcessorServer key="devSecReportProcessor"
+                          name="DevSec Report Processor"
+                          class="com.devsec.bamboo.report.processor.DevSecReportProcessor">
+        <skipIfFailed>false</skipIfFailed>
+        <description>Processes and stores DevSec security reports after build completion</description>
+    </buildProcessorServer>
 
 </atlassian-plugin>

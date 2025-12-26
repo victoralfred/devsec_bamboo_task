@@ -10,14 +10,14 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import jakarta.inject.Inject;
-import jakarta.inject.Named;
+import org.springframework.stereotype.Component;
 import java.util.*;
 
 /**
  * Configurator for the DevSec security scan task.
  * Handles UI form population, validation, and configuration storage.
  */
-@Named
+@Component
 public class DevSecTaskConfigurator extends AbstractTaskConfigurator {
 
     // Configuration keys

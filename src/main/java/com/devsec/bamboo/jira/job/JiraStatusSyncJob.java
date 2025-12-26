@@ -1,8 +1,7 @@
 package com.devsec.bamboo.jira.job;
 
-import com.atlassian.bamboo.bandana.PlanAwareBandanaContext;
 import com.atlassian.bandana.BandanaManager;
-import com.atlassian.plugin.spring.scanner.annotation.imports.ComponentImport;
+import com.atlassian.sal.api.component.ComponentLocator;
 import com.atlassian.scheduler.JobRunner;
 import com.atlassian.scheduler.JobRunnerRequest;
 import com.atlassian.scheduler.JobRunnerResponse;
@@ -15,8 +14,6 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import jakarta.inject.Inject;
-import jakarta.inject.Named;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -24,27 +21,49 @@ import java.util.stream.Collectors;
 /**
  * Background job that periodically syncs Jira issue statuses.
  * Runs every 5 minutes to keep cached statuses up to date.
+ * Dependencies are loaded lazily for remote agent compatibility.
+ * This component is server-only and defined in atlassian-plugin.xml.
  */
-@Named("jiraStatusSyncJob")
 public class JiraStatusSyncJob implements JobRunner {
 
     private static final Logger log = LoggerFactory.getLogger(JiraStatusSyncJob.class);
 
-    private final JiraIntegrationService jiraService;
-    private final BandanaManager bandanaManager;
+    private volatile JiraIntegrationService jiraService;
+    private volatile BandanaManager bandanaManager;
+    private volatile boolean servicesLookupAttempted = false;
 
-    @Inject
-    public JiraStatusSyncJob(
-            JiraIntegrationService jiraService,
-            @ComponentImport BandanaManager bandanaManager) {
-        this.jiraService = jiraService;
-        this.bandanaManager = bandanaManager;
+    private void initServicesIfNeeded() {
+        if (!servicesLookupAttempted) {
+            synchronized (this) {
+                if (!servicesLookupAttempted) {
+                    try {
+                        jiraService = ComponentLocator.getComponent(JiraIntegrationService.class);
+                    } catch (Exception e) {
+                        log.debug("JiraIntegrationService not available: {}", e.getMessage());
+                    }
+                    try {
+                        bandanaManager = ComponentLocator.getComponent(BandanaManager.class);
+                    } catch (Exception e) {
+                        log.debug("BandanaManager not available: {}", e.getMessage());
+                    }
+                    servicesLookupAttempted = true;
+                }
+            }
+        }
     }
 
     @Nullable
     @Override
     public JobRunnerResponse runJob(JobRunnerRequest request) {
         log.debug("Starting Jira status sync job");
+
+        initServicesIfNeeded();
+
+        // Check if services are available
+        if (jiraService == null || bandanaManager == null) {
+            log.debug("Required services not available, skipping status sync");
+            return JobRunnerResponse.success("Services not available");
+        }
 
         try {
             // Check if Jira is linked

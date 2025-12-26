@@ -3,7 +3,7 @@ package com.devsec.bamboo.jira.storage;
 import com.atlassian.bamboo.bandana.PlanAwareBandanaContext;
 import com.atlassian.bandana.BandanaManager;
 import com.atlassian.plugin.spring.scanner.annotation.export.ExportAsService;
-import com.atlassian.plugin.spring.scanner.annotation.imports.ComponentImport;
+import com.atlassian.sal.api.component.ComponentLocator;
 import com.devsec.bamboo.jira.model.JiraIssueMapping;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -11,9 +11,8 @@ import com.google.gson.reflect.TypeToken;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
 
-import jakarta.inject.Inject;
-import jakarta.inject.Named;
 import java.lang.reflect.Type;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -21,8 +20,9 @@ import java.util.stream.Collectors;
 /**
  * BandanaManager-based implementation of Jira mapping storage.
  * Uses global context to persist mappings across all builds.
+ * BandanaManager is loaded lazily via ComponentLocator for remote agent compatibility.
  */
-@Named
+@Component
 @ExportAsService({JiraMappingStorageService.class})
 public class JiraMappingStorage implements JiraMappingStorageService {
 
@@ -33,17 +33,47 @@ public class JiraMappingStorage implements JiraMappingStorageService {
             .create();
     private static final Type MAPPINGS_TYPE = new TypeToken<Map<String, JiraIssueMapping>>(){}.getType();
 
-    private final BandanaManager bandanaManager;
+    private volatile BandanaManager bandanaManager;
+    private volatile boolean serviceLookupAttempted = false;
     private final Object lock = new Object();
 
-    @Inject
-    public JiraMappingStorage(@ComponentImport BandanaManager bandanaManager) {
+    /**
+     * Default constructor - uses ComponentLocator for BandanaManager.
+     */
+    public JiraMappingStorage() {
+    }
+
+    /**
+     * Constructor with explicit BandanaManager (for backward compatibility).
+     */
+    public JiraMappingStorage(BandanaManager bandanaManager) {
         this.bandanaManager = bandanaManager;
+        this.serviceLookupAttempted = true;
+    }
+
+    private BandanaManager getBandanaManager() {
+        if (!serviceLookupAttempted) {
+            synchronized (this) {
+                if (!serviceLookupAttempted) {
+                    try {
+                        bandanaManager = ComponentLocator.getComponent(BandanaManager.class);
+                    } catch (Exception e) {
+                        log.debug("BandanaManager not available: {}", e.getMessage());
+                    }
+                    serviceLookupAttempted = true;
+                }
+            }
+        }
+        return bandanaManager;
     }
 
     private Map<String, JiraIssueMapping> loadAllMappings() {
+        BandanaManager manager = getBandanaManager();
+        if (manager == null) {
+            return new HashMap<>();
+        }
         try {
-            Object value = bandanaManager.getValue(
+            Object value = manager.getValue(
                     PlanAwareBandanaContext.GLOBAL_CONTEXT,
                     BANDANA_KEY
             );
@@ -59,9 +89,14 @@ public class JiraMappingStorage implements JiraMappingStorageService {
     }
 
     private void saveAllMappings(Map<String, JiraIssueMapping> mappings) {
+        BandanaManager manager = getBandanaManager();
+        if (manager == null) {
+            log.warn("BandanaManager not available, cannot save mappings");
+            return;
+        }
         try {
             String json = GSON.toJson(mappings);
-            bandanaManager.setValue(
+            manager.setValue(
                     PlanAwareBandanaContext.GLOBAL_CONTEXT,
                     BANDANA_KEY,
                     json

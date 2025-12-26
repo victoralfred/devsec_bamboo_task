@@ -6,7 +6,7 @@ import com.atlassian.applinks.api.ApplicationLinkRequestFactory;
 import com.atlassian.applinks.api.ApplicationLinkService;
 import com.atlassian.applinks.api.application.jira.JiraApplicationType;
 import com.atlassian.plugin.spring.scanner.annotation.export.ExportAsService;
-import com.atlassian.plugin.spring.scanner.annotation.imports.ComponentImport;
+import com.atlassian.sal.api.component.ComponentLocator;
 import com.atlassian.sal.api.net.Request;
 import com.devsec.bamboo.jira.model.JiraCachedStatus;
 import com.devsec.bamboo.jira.model.JiraIssueType;
@@ -19,27 +19,40 @@ import com.google.gson.JsonObject;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
 
-import jakarta.inject.Inject;
-import jakarta.inject.Named;
 import java.util.*;
-
 /**
  * Implementation of JiraIntegrationService using Application Links.
+ * ApplicationLinkService is loaded lazily via ComponentLocator for remote agent compatibility.
  */
-@Named
+@Component
 @ExportAsService({JiraIntegrationService.class})
 public class JiraIntegrationServiceImpl implements JiraIntegrationService {
 
     private static final Logger log = LoggerFactory.getLogger(JiraIntegrationServiceImpl.class);
     private static final Gson GSON = new Gson();
 
-    private final ApplicationLinkService appLinkService;
+    private volatile ApplicationLinkService appLinkService;
+    private volatile boolean appLinkServiceLookupAttempted = false;
 
-    @Inject
-    public JiraIntegrationServiceImpl(
-            @ComponentImport ApplicationLinkService appLinkService) {
-        this.appLinkService = appLinkService;
+    @Nullable
+    private ApplicationLinkService getAppLinkService() {
+        if (!appLinkServiceLookupAttempted) {
+            synchronized (this) {
+                if (!appLinkServiceLookupAttempted) {
+                    try {
+                        appLinkService = ComponentLocator.getComponent(ApplicationLinkService.class);
+                        log.debug("ApplicationLinkService loaded successfully");
+                    } catch (Exception e) {
+                        log.debug("ApplicationLinkService not available (expected on remote agents): {}", e.getMessage());
+                        appLinkService = null;
+                    }
+                    appLinkServiceLookupAttempted = true;
+                }
+            }
+        }
+        return appLinkService;
     }
 
     @Override
@@ -55,8 +68,12 @@ public class JiraIntegrationServiceImpl implements JiraIntegrationService {
 
     @Nullable
     private ApplicationLink getJiraLink() {
+        ApplicationLinkService service = getAppLinkService();
+        if (service == null) {
+            return null;
+        }
         try {
-            return appLinkService.getPrimaryApplicationLink(JiraApplicationType.class);
+            return service.getPrimaryApplicationLink(JiraApplicationType.class);
         } catch (Exception e) {
             log.debug("Failed to get Jira application link", e);
             return null;
