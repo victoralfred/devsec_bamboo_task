@@ -10,6 +10,7 @@ import com.devsec.bamboo.config.DevSecConfiguration;
 import com.devsec.bamboo.config.PipelineConfigGenerator;
 import com.devsec.bamboo.config.PolicyGenerator;
 import com.devsec.bamboo.exception.BinaryNotFoundException;
+import com.devsec.bamboo.jira.service.AutoResolutionService;
 import com.devsec.bamboo.report.model.DevSecReport;
 import com.devsec.bamboo.report.parser.DevSecReportParser;
 import com.devsec.bamboo.report.storage.DevSecReportStorage;
@@ -40,6 +41,7 @@ public class DevSecTask implements TaskType {
     private final PolicyGenerator policyGenerator;
     private final DevSecReportParser reportParser;
     private final DevSecReportStorage reportStorage;
+    private final AutoResolutionService autoResolutionService;
 
     @Inject
     public DevSecTask(@ComponentImport ProcessService processService,
@@ -47,13 +49,15 @@ public class DevSecTask implements TaskType {
                       PipelineConfigGenerator configGenerator,
                       PolicyGenerator policyGenerator,
                       DevSecReportParser reportParser,
-                      DevSecReportStorage reportStorage) {
+                      DevSecReportStorage reportStorage,
+                      AutoResolutionService autoResolutionService) {
         this.processService = processService;
         this.binaryManager = binaryManager;
         this.configGenerator = configGenerator;
         this.policyGenerator = policyGenerator;
         this.reportParser = reportParser;
         this.reportStorage = reportStorage;
+        this.autoResolutionService = autoResolutionService;
     }
 
     @NotNull
@@ -157,6 +161,7 @@ public class DevSecTask implements TaskType {
                 buildLogger.addBuildLogEntry("========================================");
 
                 // Check for report file and store it
+                DevSecReport storedReport = null;
                 if (devSecConfig.isReportEnabled()) {
                     buildLogger.addBuildLogEntry("[DevSec] Report enabled, checking for report file...");
                     buildLogger.addBuildLogEntry("[DevSec] Report format: " + devSecConfig.getReportFormat());
@@ -166,12 +171,24 @@ public class DevSecTask implements TaskType {
                     if (Files.exists(reportPath)) {
                         buildLogger.addBuildLogEntry("[DevSec] Report file found: " + reportPath.getFileName());
                         buildLogger.addBuildLogEntry("[DevSec] Report file size: " + Files.size(reportPath) + " bytes");
-                        storeSecurityReport(taskContext, buildLogger, reportPath, devSecConfig.getReportFormat());
+                        storedReport = storeSecurityReport(taskContext, buildLogger, reportPath, devSecConfig.getReportFormat());
                     } else {
                         buildLogger.addErrorLogEntry("[DevSec] Report file NOT found at: " + reportPath.toAbsolutePath());
                     }
                 } else {
                     buildLogger.addBuildLogEntry("[DevSec] Report generation is disabled");
+                }
+
+                // Process auto-resolution for Jira mappings
+                if (storedReport != null) {
+                    String buildKey = taskContext.getBuildContext().getPlanResultKey().getKey();
+                    try {
+                        autoResolutionService.processSuccessfulBuild(buildKey, storedReport, true);
+                        buildLogger.addBuildLogEntry("[DevSec] Jira auto-resolution check completed");
+                    } catch (Exception e) {
+                        // Don't fail the build if auto-resolution fails
+                        buildLogger.addBuildLogEntry("[DevSec] Jira auto-resolution check skipped: " + e.getMessage());
+                    }
                 }
 
                 return TaskResultBuilder.newBuilder(taskContext)
@@ -271,9 +288,10 @@ public class DevSecTask implements TaskType {
 
     /**
      * Parses and stores the security report for later display in the UI.
+     * @return the parsed report, or null if parsing failed
      */
-    private void storeSecurityReport(TaskContext taskContext, BuildLogger buildLogger,
-                                      Path reportPath, String format) {
+    private DevSecReport storeSecurityReport(TaskContext taskContext, BuildLogger buildLogger,
+                                              Path reportPath, String format) {
         try {
             buildLogger.addBuildLogEntry("[DevSec] Parsing report file with format: " + format);
             DevSecReport report = reportParser.parseFromFile(reportPath, format);
@@ -301,6 +319,8 @@ public class DevSecTask implements TaskType {
                 } else {
                     buildLogger.addBuildLogEntry("[DevSec] No security findings detected.");
                 }
+
+                return report;
             } else {
                 buildLogger.addErrorLogEntry("[DevSec] Report parser returned null - format may not be supported: " + format);
             }
@@ -310,5 +330,6 @@ public class DevSecTask implements TaskType {
             buildLogger.addErrorLogEntry("[DevSec] Error storing security report: " + e.getMessage());
             e.printStackTrace();
         }
+        return null;
     }
 }
