@@ -3,8 +3,8 @@
         <description>${project.description}</description>
         <version>${project.version}</version>
         <vendor name="${project.organization.name}" url="${project.organization.url}"/>
-        <param name="plugin-icon">images/pluginIcon.png</param>
-        <param name="plugin-logo">images/pluginLogo.png</param>
+        <param name="plugin-icon">images/pluginIcon.svg</param>
+        <param name="plugin-logo">images/pluginLogo.svg</param>
     </plugin-info>
 
     <!-- i18n resources -->
@@ -22,7 +22,8 @@
 
     <!-- DevSec Security Scan Task Type -->
     <taskType key="devsec-security-scan" name="DevSec Security Scan"
-              class="com.devsec.bamboo.task.DevSecTask">
+              class="com.devsec.bamboo.task.DevSecTask"
+              iconUrl="/download/resources/${atlassian.plugin.key}:devsec-task-resources/images/taskIcon.svg">
         <description>Run DevSec security pipeline with configurable scanners, policy evaluation, and compliance mapping.</description>
         <configuration class="com.devsec.bamboo.task.DevSecTaskConfigurator"/>
         <category name="test"/>

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144" width="144" height="144">
+  <defs>
+    <linearGradient id="shieldGradLg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#0052cc"/>
+      <stop offset="100%" style="stop-color:#0747a6"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-opacity="0.25"/>
+    </filter>
+  </defs>
+  <!-- Shield with shadow -->
+  <path d="M72 12 L116 30 L116 66 C116 98 94 118 72 130 C50 118 28 98 28 66 L28 30 Z"
+        fill="url(#shieldGradLg)" filter="url(#shadow)"/>
+  <!-- Inner shield highlight -->
+  <path d="M72 22 L106 37 L106 66 C106 92 88 108 72 118 C56 108 38 92 38 66 L38 37 Z"
+        fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1"/>
+  <!-- Scan circles -->
+  <circle cx="72" cy="72" r="28" fill="none" stroke="#00c853" stroke-width="3" stroke-dasharray="8 4"/>
+  <circle cx="72" cy="72" r="18" fill="none" stroke="#00c853" stroke-width="2" stroke-dasharray="5 3" opacity="0.7"/>
+  <!-- Scan crosshair -->
+  <path d="M72 36 L72 52 M72 92 L72 108 M36 72 L52 72 M92 72 L108 72"
+        stroke="#00c853" stroke-width="3" stroke-linecap="round"/>
+  <!-- Center dot with glow -->
+  <circle cx="72" cy="72" r="8" fill="#00c853"/>
+  <circle cx="72" cy="72" r="5" fill="#4ade80"/>
+  <!-- Checkmark -->
+  <path d="M58 72 L68 82 L88 62" fill="none" stroke="white" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
