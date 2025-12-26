@@ -5,10 +5,18 @@ import com.atlassian.bamboo.plan.PlanResultKey;
 import com.atlassian.bamboo.resultsummary.ResultsSummary;
 import com.atlassian.bamboo.resultsummary.ResultsSummaryManager;
 import com.atlassian.sal.api.component.ComponentLocator;
+import com.devsec.bamboo.jira.model.JiraCachedStatus;
+import com.devsec.bamboo.jira.model.JiraIssueMapping;
+import com.devsec.bamboo.jira.model.JiraIssueType;
+import com.devsec.bamboo.jira.model.JiraProject;
+import com.devsec.bamboo.jira.service.JiraIntegrationService;
+import com.devsec.bamboo.jira.storage.JiraMappingStorageService;
 import com.devsec.bamboo.report.model.DevSecFinding;
 import com.devsec.bamboo.report.model.DevSecReport;
 import com.devsec.bamboo.report.model.SeveritySummary;
 import com.devsec.bamboo.report.storage.DevSecReportStorageService;
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -17,7 +25,8 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.PrintWriter;
-import java.util.List;
+import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * Servlet for displaying the DevSec security report.
@@ -27,9 +36,12 @@ public class SecurityReportServlet extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
     private static final Logger log = LoggerFactory.getLogger(SecurityReportServlet.class);
+    private static final Gson GSON = new Gson();
 
     private volatile DevSecReportStorageService reportStorage;
     private volatile ResultsSummaryManager resultsSummaryManager;
+    private volatile JiraIntegrationService jiraService;
+    private volatile JiraMappingStorageService jiraMappingStorage;
 
     public SecurityReportServlet() {
         // Default constructor required for servlet instantiation
@@ -55,6 +67,28 @@ public class SecurityReportServlet extends HttpServlet {
             }
         }
         return resultsSummaryManager;
+    }
+
+    private JiraIntegrationService getJiraService() {
+        if (jiraService == null) {
+            synchronized (this) {
+                if (jiraService == null) {
+                    jiraService = ComponentLocator.getComponent(JiraIntegrationService.class);
+                }
+            }
+        }
+        return jiraService;
+    }
+
+    private JiraMappingStorageService getJiraMappingStorage() {
+        if (jiraMappingStorage == null) {
+            synchronized (this) {
+                if (jiraMappingStorage == null) {
+                    jiraMappingStorage = ComponentLocator.getComponent(JiraMappingStorageService.class);
+                }
+            }
+        }
+        return jiraMappingStorage;
     }
 
     @Override
@@ -91,13 +125,203 @@ public class SecurityReportServlet extends HttpServlet {
         }
     }
 
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        String action = request.getParameter("action");
+        response.setContentType("application/json;charset=UTF-8");
+
+        if (action == null) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            response.getWriter().write("{\"error\":\"Missing action parameter\"}");
+            return;
+        }
+
+        try {
+            switch (action) {
+                case "getJiraProjects":
+                    handleGetJiraProjects(response);
+                    break;
+                case "getIssueTypes":
+                    handleGetIssueTypes(request, response);
+                    break;
+                case "createJiraIssue":
+                    handleCreateJiraIssue(request, response);
+                    break;
+                case "refreshStatus":
+                    handleRefreshStatus(request, response);
+                    break;
+                default:
+                    response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    response.getWriter().write("{\"error\":\"Unknown action: " + action + "\"}");
+            }
+        } catch (Exception e) {
+            log.error("Error handling POST action: {}", action, e);
+            response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+            response.getWriter().write("{\"error\":\"" + escapeJson(e.getMessage()) + "\"}");
+        }
+    }
+
+    private void handleGetJiraProjects(HttpServletResponse response) throws IOException {
+        List<JiraProject> projects = getJiraService().getAvailableProjects();
+        response.getWriter().write(GSON.toJson(projects));
+    }
+
+    private void handleGetIssueTypes(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        String projectKey = request.getParameter("projectKey");
+        if (projectKey == null || projectKey.isEmpty()) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            response.getWriter().write("{\"error\":\"Missing projectKey\"}");
+            return;
+        }
+        List<JiraIssueType> types = getJiraService().getIssueTypes(projectKey);
+        response.getWriter().write(GSON.toJson(types));
+    }
+
+    private void handleCreateJiraIssue(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        String contentHash = request.getParameter("contentHash");
+        String projectKey = request.getParameter("projectKey");
+        String issueTypeId = request.getParameter("issueTypeId");
+        String buildKey = request.getParameter("buildKey");
+
+        if (contentHash == null || projectKey == null || issueTypeId == null || buildKey == null) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            response.getWriter().write("{\"error\":\"Missing required parameters\"}");
+            return;
+        }
+
+        // Get finding from report
+        DevSecFinding finding = findFindingByHash(buildKey, contentHash);
+        if (finding == null) {
+            response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+            response.getWriter().write("{\"error\":\"Finding not found\"}");
+            return;
+        }
+
+        // Create Jira issue
+        String issueKey = getJiraService().createIssueFromFinding(
+                finding, projectKey, issueTypeId, buildKey
+        );
+
+        // Store mapping
+        JiraIssueMapping mapping = JiraIssueMapping.builder()
+                .contentHash(contentHash)
+                .jiraIssueKey(issueKey)
+                .jiraProjectKey(projectKey)
+                .issueType(issueTypeId)
+                .jiraStatus("Open")
+                .jiraStatusCategory("new")
+                .createdAt(new Date())
+                .lastStatusSync(new Date())
+                .lastSeenInBuildKey(buildKey)
+                .build();
+
+        getJiraMappingStorage().saveMapping(mapping);
+
+        // Return result
+        JsonObject result = new JsonObject();
+        result.addProperty("issueKey", issueKey);
+        result.addProperty("issueUrl", getJiraService().getJiraBaseUrl() + "/browse/" + issueKey);
+        result.addProperty("status", "Open");
+        result.addProperty("statusCategory", "new");
+        response.getWriter().write(GSON.toJson(result));
+    }
+
+    private void handleRefreshStatus(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        String contentHash = request.getParameter("contentHash");
+        String refreshAll = request.getParameter("all");
+
+        if ("true".equals(refreshAll)) {
+            // Refresh all mappings
+            List<JiraIssueMapping> allMappings = getJiraMappingStorage().getAllMappings();
+            int refreshed = 0;
+            for (JiraIssueMapping mapping : allMappings) {
+                JiraCachedStatus status = getJiraService().getIssueStatus(mapping.getJiraIssueKey());
+                if (status != null) {
+                    getJiraMappingStorage().updateCachedStatus(
+                            mapping.getContentHash(),
+                            status.getStatus(),
+                            status.getStatusCategory()
+                    );
+                    refreshed++;
+                }
+            }
+            JsonObject result = new JsonObject();
+            result.addProperty("refreshed", refreshed);
+            response.getWriter().write(GSON.toJson(result));
+        } else if (contentHash != null) {
+            // Refresh single mapping
+            JiraIssueMapping mapping = getJiraMappingStorage().getMappingByContentHash(contentHash);
+            if (mapping == null) {
+                response.getWriter().write("{\"hasIssue\":false}");
+                return;
+            }
+
+            JiraCachedStatus status = getJiraService().getIssueStatus(mapping.getJiraIssueKey());
+            if (status != null) {
+                getJiraMappingStorage().updateCachedStatus(
+                        contentHash,
+                        status.getStatus(),
+                        status.getStatusCategory()
+                );
+            }
+
+            JsonObject result = new JsonObject();
+            result.addProperty("hasIssue", true);
+            result.addProperty("issueKey", mapping.getJiraIssueKey());
+            result.addProperty("status", status != null ? status.getStatus() : mapping.getJiraStatus());
+            result.addProperty("statusCategory", status != null ? status.getStatusCategory() : mapping.getJiraStatusCategory());
+            result.addProperty("issueUrl", getJiraService().getJiraBaseUrl() + "/browse/" + mapping.getJiraIssueKey());
+            response.getWriter().write(GSON.toJson(result));
+        } else {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            response.getWriter().write("{\"error\":\"Missing contentHash or all parameter\"}");
+        }
+    }
+
+    private DevSecFinding findFindingByHash(String buildKey, String contentHash) {
+        try {
+            PlanResultKey planResultKey = PlanKeys.getPlanResultKey(buildKey);
+            ResultsSummary resultsSummary = getResultsSummaryManager().getResultsSummary(planResultKey);
+            if (resultsSummary == null) return null;
+
+            DevSecReport report = getReportStorage().getReport(resultsSummary);
+            if (report == null) return null;
+
+            return report.getUniqueFindings().stream()
+                    .filter(f -> contentHash.equals(f.getContentHash()))
+                    .findFirst()
+                    .orElse(null);
+        } catch (Exception e) {
+            log.error("Error finding finding by hash", e);
+            return null;
+        }
+    }
+
     private void renderReport(HttpServletRequest request, HttpServletResponse response, String buildKey, DevSecReport report) throws IOException {
         response.setContentType("text/html;charset=UTF-8");
         PrintWriter out = response.getWriter();
         String contextPath = request.getContextPath();
 
-        SeveritySummary summary = report.getSummary();
-        List<DevSecFinding> findings = report.getFindingsSortedBySeverity();
+        // Check if Jira is linked
+        boolean jiraIntegrated = false;
+        try {
+            jiraIntegrated = getJiraService() != null && getJiraService().isJiraLinked();
+        } catch (Exception e) {
+            log.debug("Jira service not available", e);
+        }
+
+        // Use unique findings to avoid showing duplicates
+        SeveritySummary summary = report.getUniqueSummary();
+        List<DevSecFinding> findings = report.getUniqueFindingsSortedBySeverity();
+
+        // Get Jira mappings for all findings
+        Map<String, JiraIssueMapping> mappingsByHash = Collections.emptyMap();
+        if (jiraIntegrated) {
+            Set<String> hashes = findings.stream()
+                    .map(DevSecFinding::getContentHash)
+                    .collect(Collectors.toSet());
+            mappingsByHash = getJiraMappingStorage().getMappingsForHashes(hashes);
+        }
 
         out.println("<!DOCTYPE html>");
         out.println("<html>");
@@ -106,6 +330,9 @@ public class SecurityReportServlet extends HttpServlet {
         out.println("<link rel=\"stylesheet\" href=\"" + contextPath + "/s/en_US/84100/4dfd53/2/_/download/batch/com.atlassian.auiplugin:aui-css/com.atlassian.auiplugin:aui-css.css\" type=\"text/css\" />");
         out.println("<style>");
         out.println(getStyles());
+        if (jiraIntegrated) {
+            out.println(getJiraStyles());
+        }
         out.println("</style>");
         out.println("</head>");
         out.println("<body class=\"aui-page-focused aui-page-focused-large\">");
@@ -145,7 +372,12 @@ public class SecurityReportServlet extends HttpServlet {
         // Findings table
         if (!findings.isEmpty()) {
             out.println("<div class=\"devsec-findings-section\">");
-            out.println("<h3>Findings (" + findings.size() + ")</h3>");
+            out.println("<div class=\"devsec-findings-header\">");
+            out.println("<h3>Unique Findings (" + findings.size() + ")</h3>");
+            if (jiraIntegrated) {
+                out.println("<button id=\"refresh-all-btn\" class=\"aui-button\" onclick=\"refreshAllStatuses()\">Refresh All Statuses</button>");
+            }
+            out.println("</div>");
             out.println("<table class=\"devsec-findings-table\">");
             out.println("<thead><tr>");
             out.println("<th style=\"width: 100px;\">Severity</th>");
@@ -153,12 +385,18 @@ public class SecurityReportServlet extends HttpServlet {
             out.println("<th style=\"width: 100px;\">Scanner</th>");
             out.println("<th style=\"width: 280px;\">Location</th>");
             out.println("<th style=\"width: 150px;\">Rule</th>");
+            if (jiraIntegrated) {
+                out.println("<th style=\"width: 180px;\">Jira</th>");
+            }
             out.println("</tr></thead>");
             out.println("<tbody>");
 
+            String jiraBaseUrl = jiraIntegrated ? getJiraService().getJiraBaseUrl() : "";
+
             for (DevSecFinding finding : findings) {
                 String severityLower = finding.getSeverity() != null ? finding.getSeverity().toLowerCase() : "info";
-                out.println("<tr>");
+                String contentHash = finding.getContentHash();
+                out.println("<tr data-content-hash=\"" + escapeHtml(contentHash) + "\">");
                 out.println("<td><span class=\"devsec-severity-badge devsec-severity-" + escapeHtml(severityLower) + "\">" + escapeHtml(finding.getSeverity()) + "</span></td>");
                 out.println("<td>");
                 out.println("<div class=\"devsec-finding-title\">" + escapeHtml(finding.getTitle()) + "</div>");
@@ -169,6 +407,31 @@ public class SecurityReportServlet extends HttpServlet {
                 out.println("<td><span class=\"devsec-scanner-name\">" + escapeHtml(finding.getScanner()) + "</span></td>");
                 out.println("<td><span class=\"devsec-location\">" + escapeHtml(finding.getLocation()) + "</span></td>");
                 out.println("<td><span class=\"devsec-rule\">" + escapeHtml(finding.getRuleId() != null ? finding.getRuleId() : "-") + "</span></td>");
+
+                if (jiraIntegrated) {
+                    JiraIssueMapping mapping = mappingsByHash.get(contentHash);
+                    out.println("<td class=\"jira-cell\">");
+                    if (mapping != null) {
+                        String badgeClass = getJiraBadgeClass(mapping.getJiraStatusCategory());
+                        out.println("<div class=\"jira-status-container\">");
+                        out.println("<a href=\"" + escapeHtml(jiraBaseUrl) + "/browse/" + escapeHtml(mapping.getJiraIssueKey()) +
+                                "\" target=\"_blank\" class=\"jira-issue-link\">");
+                        out.println("<span class=\"jira-badge " + badgeClass + "\">" +
+                                escapeHtml(mapping.getJiraIssueKey()) + "</span>");
+                        out.println("<span class=\"jira-status\">" + escapeHtml(mapping.getJiraStatus()) + "</span>");
+                        out.println("</a>");
+                        out.println("<button class=\"jira-refresh-btn\" onclick=\"refreshStatus('" + escapeHtml(contentHash) + "')\" title=\"Refresh status\">");
+                        out.println("<span class=\"aui-icon aui-icon-small aui-iconfont-refresh\"></span>");
+                        out.println("</button>");
+                        out.println("</div>");
+                    } else {
+                        out.println("<button class=\"aui-button aui-button-primary jira-create-btn\" " +
+                                "onclick=\"openJiraDialog('" + escapeHtml(contentHash) + "')\">");
+                        out.println("Open Jira Issue");
+                        out.println("</button>");
+                    }
+                    out.println("</td>");
+                }
                 out.println("</tr>");
             }
 
@@ -189,7 +452,25 @@ public class SecurityReportServlet extends HttpServlet {
 
         out.println("</section></div></div>");
         out.println("</div>");
+
+        // Jira dialog and JavaScript
+        if (jiraIntegrated) {
+            out.println(getJiraDialogHtml());
+            out.println("<script>");
+            out.println(getJiraScript(buildKey));
+            out.println("</script>");
+        }
+
         out.println("</body></html>");
+    }
+
+    private String getJiraBadgeClass(String statusCategory) {
+        if (statusCategory == null) return "jira-badge-new";
+        switch (statusCategory.toLowerCase()) {
+            case "done": return "jira-badge-done";
+            case "indeterminate": return "jira-badge-progress";
+            default: return "jira-badge-new";
+        }
     }
 
     private void renderSummaryCard(PrintWriter out, String label, int count, String severity) {
@@ -267,8 +548,9 @@ public class SecurityReportServlet extends HttpServlet {
                "\n" +
                "/* Findings Table */\n" +
                ".devsec-findings-section { margin-top: 32px; }\n" +
-               ".devsec-findings-section h3 { font-size: 18px; font-weight: 600; color: #172b4d; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }\n" +
-               ".devsec-findings-section h3::before { content: '\\26A0'; }\n" +
+               ".devsec-findings-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }\n" +
+               ".devsec-findings-header h3 { font-size: 18px; font-weight: 600; color: #172b4d; margin: 0; display: flex; align-items: center; gap: 8px; }\n" +
+               ".devsec-findings-header h3::before { content: '\\26A0'; }\n" +
                ".devsec-findings-table { width: 100%; border-collapse: separate; border-spacing: 0; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }\n" +
                ".devsec-findings-table thead { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }\n" +
                ".devsec-findings-table th { padding: 14px 16px; text-align: left; font-weight: 600; color: white; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }\n" +
@@ -308,6 +590,240 @@ public class SecurityReportServlet extends HttpServlet {
                ".aui-lozenge-success { background: #26de81 !important; color: white !important; }\n";
     }
 
+    private String getJiraStyles() {
+        return "\n/* Jira Integration Styles */\n" +
+               ".jira-cell { vertical-align: middle !important; }\n" +
+               ".jira-status-container { display: flex; align-items: center; gap: 8px; }\n" +
+               ".jira-issue-link { display: flex; flex-direction: column; gap: 2px; text-decoration: none; }\n" +
+               ".jira-issue-link:hover { text-decoration: none; }\n" +
+               ".jira-badge { display: inline-block; padding: 4px 8px; border-radius: 3px; font-size: 11px; font-weight: 600; }\n" +
+               ".jira-badge-new { background: #0052cc; color: white; }\n" +
+               ".jira-badge-progress { background: #ffc400; color: #172b4d; }\n" +
+               ".jira-badge-done { background: #00875a; color: white; }\n" +
+               ".jira-status { font-size: 11px; color: #6b778c; }\n" +
+               ".jira-refresh-btn { background: none; border: none; cursor: pointer; padding: 4px; border-radius: 3px; }\n" +
+               ".jira-refresh-btn:hover { background: #f4f5f7; }\n" +
+               ".jira-create-btn { font-size: 12px; padding: 6px 12px; }\n" +
+               "\n/* Jira Dialog */\n" +
+               ".jira-dialog-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 9999; display: none; }\n" +
+               ".jira-dialog-overlay.active { display: flex; justify-content: center; align-items: center; }\n" +
+               ".jira-dialog { background: white; border-radius: 8px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); width: 480px; max-width: 90%; }\n" +
+               ".jira-dialog-header { padding: 20px 24px; border-bottom: 1px solid #e1e4e8; display: flex; justify-content: space-between; align-items: center; }\n" +
+               ".jira-dialog-header h3 { margin: 0; font-size: 20px; color: #172b4d; }\n" +
+               ".jira-dialog-close { background: none; border: none; font-size: 24px; cursor: pointer; color: #6b778c; }\n" +
+               ".jira-dialog-close:hover { color: #172b4d; }\n" +
+               ".jira-dialog-body { padding: 24px; }\n" +
+               ".jira-dialog-field { margin-bottom: 20px; }\n" +
+               ".jira-dialog-field label { display: block; font-weight: 600; color: #172b4d; margin-bottom: 8px; }\n" +
+               ".jira-dialog-field select { width: 100%; padding: 10px 12px; border: 2px solid #dfe1e6; border-radius: 4px; font-size: 14px; }\n" +
+               ".jira-dialog-field select:focus { border-color: #0052cc; outline: none; }\n" +
+               ".jira-dialog-footer { padding: 16px 24px; border-top: 1px solid #e1e4e8; display: flex; justify-content: flex-end; gap: 12px; }\n" +
+               ".jira-dialog-footer button { padding: 10px 20px; border-radius: 4px; font-size: 14px; font-weight: 500; cursor: pointer; }\n" +
+               ".jira-dialog-cancel { background: #f4f5f7; border: none; color: #172b4d; }\n" +
+               ".jira-dialog-cancel:hover { background: #ebecf0; }\n" +
+               ".jira-dialog-submit { background: #0052cc; border: none; color: white; }\n" +
+               ".jira-dialog-submit:hover { background: #0747a6; }\n" +
+               ".jira-dialog-submit:disabled { background: #a5adba; cursor: not-allowed; }\n";
+    }
+
+    private String getJiraDialogHtml() {
+        return "<div id=\"jira-dialog-overlay\" class=\"jira-dialog-overlay\">\n" +
+               "  <div class=\"jira-dialog\">\n" +
+               "    <div class=\"jira-dialog-header\">\n" +
+               "      <h3>Create Jira Issue</h3>\n" +
+               "      <button class=\"jira-dialog-close\" onclick=\"closeJiraDialog()\">&times;</button>\n" +
+               "    </div>\n" +
+               "    <div class=\"jira-dialog-body\">\n" +
+               "      <div class=\"jira-dialog-field\">\n" +
+               "        <label for=\"jira-project\">Project</label>\n" +
+               "        <select id=\"jira-project\" onchange=\"loadIssueTypes()\">\n" +
+               "          <option value=\"\">Loading projects...</option>\n" +
+               "        </select>\n" +
+               "      </div>\n" +
+               "      <div class=\"jira-dialog-field\">\n" +
+               "        <label for=\"jira-issue-type\">Issue Type</label>\n" +
+               "        <select id=\"jira-issue-type\" disabled>\n" +
+               "          <option value=\"\">Select a project first</option>\n" +
+               "        </select>\n" +
+               "      </div>\n" +
+               "    </div>\n" +
+               "    <div class=\"jira-dialog-footer\">\n" +
+               "      <button class=\"jira-dialog-cancel\" onclick=\"closeJiraDialog()\">Cancel</button>\n" +
+               "      <button id=\"jira-submit-btn\" class=\"jira-dialog-submit\" onclick=\"createJiraIssue()\" disabled>Create Issue</button>\n" +
+               "    </div>\n" +
+               "  </div>\n" +
+               "</div>\n";
+    }
+
+    private String getJiraScript(String buildKey) {
+        return "var jiraProjects = null;\n" +
+               "var currentContentHash = null;\n" +
+               "var buildKey = '" + escapeJs(buildKey) + "';\n" +
+               "\n" +
+               "function openJiraDialog(contentHash) {\n" +
+               "  currentContentHash = contentHash;\n" +
+               "  document.getElementById('jira-dialog-overlay').classList.add('active');\n" +
+               "  loadProjects();\n" +
+               "}\n" +
+               "\n" +
+               "function closeJiraDialog() {\n" +
+               "  document.getElementById('jira-dialog-overlay').classList.remove('active');\n" +
+               "  currentContentHash = null;\n" +
+               "}\n" +
+               "\n" +
+               "function loadProjects() {\n" +
+               "  if (jiraProjects) {\n" +
+               "    populateProjects();\n" +
+               "    return;\n" +
+               "  }\n" +
+               "  fetch(window.location.pathname + '?action=getJiraProjects', { method: 'POST' })\n" +
+               "    .then(function(r) { return r.json(); })\n" +
+               "    .then(function(projects) {\n" +
+               "      jiraProjects = projects;\n" +
+               "      populateProjects();\n" +
+               "    })\n" +
+               "    .catch(function(e) { alert('Failed to load projects: ' + e); });\n" +
+               "}\n" +
+               "\n" +
+               "function populateProjects() {\n" +
+               "  var select = document.getElementById('jira-project');\n" +
+               "  select.innerHTML = '<option value=\"\">Select project...</option>';\n" +
+               "  jiraProjects.forEach(function(p) {\n" +
+               "    var opt = document.createElement('option');\n" +
+               "    opt.value = p.key;\n" +
+               "    opt.textContent = p.name + ' (' + p.key + ')';\n" +
+               "    select.appendChild(opt);\n" +
+               "  });\n" +
+               "}\n" +
+               "\n" +
+               "function loadIssueTypes() {\n" +
+               "  var projectKey = document.getElementById('jira-project').value;\n" +
+               "  var typeSelect = document.getElementById('jira-issue-type');\n" +
+               "  var submitBtn = document.getElementById('jira-submit-btn');\n" +
+               "  \n" +
+               "  if (!projectKey) {\n" +
+               "    typeSelect.innerHTML = '<option value=\"\">Select a project first</option>';\n" +
+               "    typeSelect.disabled = true;\n" +
+               "    submitBtn.disabled = true;\n" +
+               "    return;\n" +
+               "  }\n" +
+               "  \n" +
+               "  typeSelect.innerHTML = '<option value=\"\">Loading...</option>';\n" +
+               "  typeSelect.disabled = true;\n" +
+               "  \n" +
+               "  fetch(window.location.pathname + '?action=getIssueTypes&projectKey=' + projectKey, { method: 'POST' })\n" +
+               "    .then(function(r) { return r.json(); })\n" +
+               "    .then(function(types) {\n" +
+               "      typeSelect.innerHTML = '<option value=\"\">Select issue type...</option>';\n" +
+               "      types.forEach(function(t) {\n" +
+               "        var opt = document.createElement('option');\n" +
+               "        opt.value = t.id;\n" +
+               "        opt.textContent = t.name;\n" +
+               "        typeSelect.appendChild(opt);\n" +
+               "      });\n" +
+               "      typeSelect.disabled = false;\n" +
+               "    })\n" +
+               "    .catch(function(e) { alert('Failed to load issue types: ' + e); });\n" +
+               "}\n" +
+               "\n" +
+               "document.getElementById('jira-issue-type').addEventListener('change', function() {\n" +
+               "  document.getElementById('jira-submit-btn').disabled = !this.value;\n" +
+               "});\n" +
+               "\n" +
+               "function createJiraIssue() {\n" +
+               "  var projectKey = document.getElementById('jira-project').value;\n" +
+               "  var issueTypeId = document.getElementById('jira-issue-type').value;\n" +
+               "  var submitBtn = document.getElementById('jira-submit-btn');\n" +
+               "  \n" +
+               "  if (!projectKey || !issueTypeId) return;\n" +
+               "  \n" +
+               "  submitBtn.disabled = true;\n" +
+               "  submitBtn.textContent = 'Creating...';\n" +
+               "  \n" +
+               "  var params = 'action=createJiraIssue&contentHash=' + encodeURIComponent(currentContentHash) +\n" +
+               "               '&projectKey=' + encodeURIComponent(projectKey) +\n" +
+               "               '&issueTypeId=' + encodeURIComponent(issueTypeId) +\n" +
+               "               '&buildKey=' + encodeURIComponent(buildKey);\n" +
+               "  \n" +
+               "  fetch(window.location.pathname, {\n" +
+               "    method: 'POST',\n" +
+               "    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },\n" +
+               "    body: params\n" +
+               "  })\n" +
+               "  .then(function(r) { return r.json(); })\n" +
+               "  .then(function(result) {\n" +
+               "    if (result.error) {\n" +
+               "      alert('Error: ' + result.error);\n" +
+               "    } else {\n" +
+               "      updateRowWithJiraIssue(currentContentHash, result);\n" +
+               "      closeJiraDialog();\n" +
+               "    }\n" +
+               "  })\n" +
+               "  .catch(function(e) { alert('Failed to create issue: ' + e); })\n" +
+               "  .finally(function() {\n" +
+               "    submitBtn.disabled = false;\n" +
+               "    submitBtn.textContent = 'Create Issue';\n" +
+               "  });\n" +
+               "}\n" +
+               "\n" +
+               "function updateRowWithJiraIssue(contentHash, result) {\n" +
+               "  var row = document.querySelector('tr[data-content-hash=\"' + contentHash + '\"]');\n" +
+               "  if (!row) return;\n" +
+               "  var cell = row.querySelector('.jira-cell');\n" +
+               "  if (!cell) return;\n" +
+               "  \n" +
+               "  cell.innerHTML = '<div class=\"jira-status-container\">' +\n" +
+               "    '<a href=\"' + result.issueUrl + '\" target=\"_blank\" class=\"jira-issue-link\">' +\n" +
+               "    '<span class=\"jira-badge jira-badge-new\">' + result.issueKey + '</span>' +\n" +
+               "    '<span class=\"jira-status\">' + result.status + '</span></a>' +\n" +
+               "    '<button class=\"jira-refresh-btn\" onclick=\"refreshStatus(\\'' + contentHash + '\\')\" title=\"Refresh status\">' +\n" +
+               "    '<span class=\"aui-icon aui-icon-small aui-iconfont-refresh\"></span></button></div>';\n" +
+               "}\n" +
+               "\n" +
+               "function refreshStatus(contentHash) {\n" +
+               "  fetch(window.location.pathname + '?action=refreshStatus&contentHash=' + encodeURIComponent(contentHash), { method: 'POST' })\n" +
+               "    .then(function(r) { return r.json(); })\n" +
+               "    .then(function(result) {\n" +
+               "      if (result.hasIssue) {\n" +
+               "        var badgeClass = result.statusCategory === 'done' ? 'jira-badge-done' :\n" +
+               "                         result.statusCategory === 'indeterminate' ? 'jira-badge-progress' : 'jira-badge-new';\n" +
+               "        updateRowWithStatus(contentHash, result.issueKey, result.status, badgeClass, result.issueUrl);\n" +
+               "      }\n" +
+               "    })\n" +
+               "    .catch(function(e) { alert('Failed to refresh status: ' + e); });\n" +
+               "}\n" +
+               "\n" +
+               "function updateRowWithStatus(contentHash, issueKey, status, badgeClass, issueUrl) {\n" +
+               "  var row = document.querySelector('tr[data-content-hash=\"' + contentHash + '\"]');\n" +
+               "  if (!row) return;\n" +
+               "  var cell = row.querySelector('.jira-cell');\n" +
+               "  if (!cell) return;\n" +
+               "  \n" +
+               "  cell.innerHTML = '<div class=\"jira-status-container\">' +\n" +
+               "    '<a href=\"' + issueUrl + '\" target=\"_blank\" class=\"jira-issue-link\">' +\n" +
+               "    '<span class=\"jira-badge ' + badgeClass + '\">' + issueKey + '</span>' +\n" +
+               "    '<span class=\"jira-status\">' + status + '</span></a>' +\n" +
+               "    '<button class=\"jira-refresh-btn\" onclick=\"refreshStatus(\\'' + contentHash + '\\')\" title=\"Refresh status\">' +\n" +
+               "    '<span class=\"aui-icon aui-icon-small aui-iconfont-refresh\"></span></button></div>';\n" +
+               "}\n" +
+               "\n" +
+               "function refreshAllStatuses() {\n" +
+               "  var btn = document.getElementById('refresh-all-btn');\n" +
+               "  btn.disabled = true;\n" +
+               "  btn.textContent = 'Refreshing...';\n" +
+               "  \n" +
+               "  fetch(window.location.pathname + '?action=refreshStatus&all=true', { method: 'POST' })\n" +
+               "    .then(function(r) { return r.json(); })\n" +
+               "    .then(function(result) {\n" +
+               "      window.location.reload();\n" +
+               "    })\n" +
+               "    .catch(function(e) { alert('Failed to refresh: ' + e); })\n" +
+               "    .finally(function() {\n" +
+               "      btn.disabled = false;\n" +
+               "      btn.textContent = 'Refresh All Statuses';\n" +
+               "    });\n" +
+               "}\n";
+    }
 
     private String escapeHtml(String text) {
         if (text == null) return "";
@@ -316,6 +832,23 @@ public class SecurityReportServlet extends HttpServlet {
                    .replace(">", "&gt;")
                    .replace("\"", "&quot;")
                    .replace("'", "&#39;");
+    }
+
+    private String escapeJs(String text) {
+        if (text == null) return "";
+        return text.replace("\\", "\\\\")
+                   .replace("'", "\\'")
+                   .replace("\"", "\\\"")
+                   .replace("\n", "\\n")
+                   .replace("\r", "\\r");
+    }
+
+    private String escapeJson(String text) {
+        if (text == null) return "";
+        return text.replace("\\", "\\\\")
+                   .replace("\"", "\\\"")
+                   .replace("\n", "\\n")
+                   .replace("\r", "\\r");
     }
 
     private String truncate(String text, int maxLength) {
