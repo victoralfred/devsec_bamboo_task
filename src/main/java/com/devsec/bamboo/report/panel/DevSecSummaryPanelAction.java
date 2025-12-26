@@ -6,9 +6,9 @@ import com.atlassian.plugin.web.ContextProvider;
 import com.devsec.bamboo.report.model.DevSecReport;
 import com.devsec.bamboo.report.storage.DevSecReportStorage;
 
-import javax.inject.Inject;
-import javax.inject.Named;
-import javax.servlet.http.HttpServletRequest;
+import jakarta.inject.Inject;
+import jakarta.inject.Named;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.HashMap;
 import java.util.Map;
 

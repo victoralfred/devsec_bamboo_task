@@ -1,7 +1,7 @@
 package com.devsec.bamboo.report.storage;
 
-import javax.inject.Inject;
-import javax.inject.Named;
+import jakarta.inject.Inject;
+import jakarta.inject.Named;
 
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;

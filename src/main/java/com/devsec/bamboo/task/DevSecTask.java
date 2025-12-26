@@ -16,8 +16,8 @@ import com.devsec.bamboo.report.parser.DevSecReportParser;
 import com.devsec.bamboo.report.storage.DevSecReportStorage;
 import org.jetbrains.annotations.NotNull;
 
-import javax.inject.Inject;
-import javax.inject.Named;
+import jakarta.inject.Inject;
+import jakarta.inject.Named;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;

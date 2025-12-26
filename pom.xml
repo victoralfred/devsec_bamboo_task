@@ -24,9 +24,9 @@
     <packaging>atlassian-plugin</packaging>
 
     <properties>
-        <!-- Using Bamboo 9.6.x for Java 17 compatibility (Bamboo 12.x requires Java 21) -->
-        <bamboo.version>10.1.0</bamboo.version>
-        <bamboo.data.version>10.1.0</bamboo.data.version>
+        <!-- Bamboo 12.x requires Java 21 and Jakarta EE -->
+        <bamboo.version>12.1.0</bamboo.version>
+        <bamboo.data.version>12.1.0</bamboo.data.version>
         <amps.version>9.9.0</amps.version>
         <plugin.testrunner.version>2.0.16</plugin.testrunner.version>
         <atlassian.spring.scanner.version>3.0.4</atlassian.spring.scanner.version>
@@ -55,9 +55,9 @@
             <scope>provided</scope>
         </dependency>
         <dependency>
-            <groupId>javax.inject</groupId>
-            <artifactId>javax.inject</artifactId>
-            <version>1</version>
+            <groupId>jakarta.inject</groupId>
+            <artifactId>jakarta.inject-api</artifactId>
+            <version>2.0.1</version>
             <scope>provided</scope>
         </dependency>
 
@@ -76,7 +76,15 @@
             <scope>provided</scope>
         </dependency>
 
-        <!-- JAXB API for Java 17 compatibility -->
+        <!-- Jakarta Servlet API for Bamboo 12.x -->
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <version>6.0.0</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- JAXB API for XML compatibility -->
         <dependency>
             <groupId>javax.xml.bind</groupId>
             <artifactId>jaxb-api</artifactId>
@@ -192,7 +200,7 @@
                     <instructions>
                         <Atlassian-Plugin-Key>${atlassian.plugin.key}</Atlassian-Plugin-Key>
                         <Export-Package>
-                            com.devsec.bamboo.api,
+                            com.devsec.bamboo.*,
                         </Export-Package>
                         <Import-Package>
                             org.springframework.osgi.*;resolution:="optional",

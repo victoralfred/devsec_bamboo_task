@@ -22,21 +22,19 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
-import javax.inject.Inject;
-import javax.inject.Named;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 
 import com.devsec.bamboo.exception.BinaryNotFoundException;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-
 /**
  * Manages the DevSec binary - resolution, download, and caching.
  * Implements auto-download functionality from GitHub releases.
  */
-@Named
+@Component
 public class DevSecBinaryManager {
 
     private static final Logger log = LoggerFactory.getLogger(DevSecBinaryManager.class);
@@ -53,8 +51,10 @@ public class DevSecBinaryManager {
     private final Path cacheDirectory;
     // Synchronize downloads per version to prevent race conditions
     private final ConcurrentHashMap<String, ReentrantLock> downloadLocks = new ConcurrentHashMap<>();
-
-    @Inject
+    /**
+     * Default constructor using user's home directory for cache.
+     */
+    @Autowired
     public DevSecBinaryManager(PlatformDetector platformDetector) {
         this.platformDetector = platformDetector;
         this.cacheDirectory = Paths.get(System.getProperty("user.home"), ".devsec", "bin");
@@ -67,7 +67,6 @@ public class DevSecBinaryManager {
         this.platformDetector = platformDetector;
         this.cacheDirectory = cacheDirectory;
     }
-
     /**
      * Resolves the DevSec binary path.
      * Resolution order:

@@ -1,6 +1,6 @@
 package com.devsec.bamboo.config;
 
-import javax.inject.Named;
+import jakarta.inject.Named;
 
 /**
  * Generates OPA Rego policy files based on user configuration.
