@@ -30,7 +30,7 @@
         </div>
 
         <p class="devsec-panel-footer">
-            <span class="devsec-total">${summary.total} total findings</span>
+            <span class="devsec-total">${summary.total} unique findings</span>
             [#if securityTabUrl??]
             <a href="${securityTabUrl}" class="aui-button aui-button-link devsec-view-details">
                 View Details &rarr;

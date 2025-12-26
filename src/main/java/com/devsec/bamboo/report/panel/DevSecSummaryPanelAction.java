@@ -53,10 +53,12 @@ public class DevSecSummaryPanelAction implements ContextProvider {
         if (resultsSummary != null) {
             DevSecReport report = reportStorage.getReport(resultsSummary);
             if (report != null) {
-                result.put("summary", report.getSummary());
+                // Use unique summary to avoid counting duplicates
+                result.put("summary", report.getUniqueSummary());
                 result.put("hasSecurityReport", true);
                 result.put("securityTabUrl", contextPath + "/plugins/servlet/devsec/security?buildKey=" + resultsSummary.getPlanResultKey().getKey());
                 result.put("scannerCount", report.getScannersRun().size());
+                result.put("uniqueCount", report.getUniqueFindingsCount());
             } else {
                 result.put("hasSecurityReport", false);
             }

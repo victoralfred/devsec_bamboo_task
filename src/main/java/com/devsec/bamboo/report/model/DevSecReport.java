@@ -154,6 +154,13 @@ public class DevSecReport implements Serializable {
     }
 
     /**
+     * Returns a severity summary based on unique findings (deduplicated).
+     */
+    public SeveritySummary getUniqueSummary() {
+        return SeveritySummary.fromFindings(getUniqueFindings());
+    }
+
+    /**
      * Returns true if there are any findings.
      */
     public boolean hasFindings() {
