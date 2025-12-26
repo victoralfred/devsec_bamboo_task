@@ -5,6 +5,10 @@
         <vendor name="${project.organization.name}" url="${project.organization.url}"/>
         <param name="plugin-icon">images/pluginIcon.svg</param>
         <param name="plugin-logo">images/pluginLogo.svg</param>
+        <param name="atlassian-data-center-status">compatible</param>
+        <param name="atlassian-data-center-compatible">true</param>
+        <param name="atlassian-licensing-enabled">false</param>
+        <param name="configure.url">/admin/devsec/config.action</param>
     </plugin-info>
 
     <!-- i18n resources -->

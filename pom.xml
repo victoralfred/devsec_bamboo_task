@@ -7,12 +7,19 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>com.devsec.bamboo</groupId>
     <artifactId>devsec-bamboo-plugin</artifactId>
-    <version>1.0.1-SNAPSHOT</version>
+    <version>1.0.0-SNAPSHOT</version>
 
     <organization>
         <name>DevSec</name>
         <url>https://github.com/victoralfred/devsec</url>
     </organization>
+
+    <scm>
+        <connection>scm:git:https://github.com/victoralfred/devsec_bamboo_task.git</connection>
+        <developerConnection>scm:git:https://github.com/victoralfred/devsec_bamboo_task.git</developerConnection>
+        <url>https://github.com/victoralfred/devsec_bamboo_task</url>
+        <tag>HEAD</tag>
+    </scm>
 
     <name>DevSec Security Scanner</name>
     <description>DevSec MLSecOps security pipeline integration for Atlassian Bamboo.</description>
