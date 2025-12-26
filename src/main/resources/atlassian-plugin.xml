@@ -81,4 +81,14 @@
         <url-pattern>/devsec/security</url-pattern>
     </servlet>
 
+    <!-- Jira Status Sync Scheduled Job -->
+    <scheduled-jobs key="devsec-jira-sync-jobs">
+        <job key="jiraStatusSyncJob"
+             name="DevSec Jira Status Sync"
+             class="com.devsec.bamboo.jira.job.JiraStatusSyncJob">
+            <description>Syncs Jira issue statuses for DevSec security findings</description>
+            <schedule cron-expression="0 */5 * * * ?"/>
+        </job>
+    </scheduled-jobs>
+
 </atlassian-plugin>
