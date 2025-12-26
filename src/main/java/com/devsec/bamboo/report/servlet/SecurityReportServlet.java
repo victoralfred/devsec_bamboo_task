@@ -519,111 +519,114 @@ public class SecurityReportServlet extends HttpServlet {
     private String getStyles() {
         return "/* Base styles */\n" +
                "body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif; background: #f4f5f7; }\n" +
-               ".aui-page-panel { background: white; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.08); margin: 24px auto; max-width: 1400px; }\n" +
-               ".aui-page-panel-content { padding: 32px 40px; }\n" +
+               ".aui-page-panel { background: white; border-radius: 3px; box-shadow: 0 1px 1px rgba(9,30,66,0.25), 0 0 1px rgba(9,30,66,0.31); margin: 20px auto; max-width: 1400px; }\n" +
+               ".aui-page-panel-content { padding: 24px 32px; }\n" +
                "\n" +
-               "/* Header */\n" +
-               ".devsec-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 32px; padding-bottom: 24px; border-bottom: 1px solid #e1e4e8; }\n" +
-               ".devsec-header h2 { margin: 0; font-size: 28px; font-weight: 600; color: #172b4d; display: flex; align-items: center; gap: 12px; }\n" +
-               ".devsec-header h2::before { content: '\\1F6E1'; font-size: 32px; }\n" +
-               ".devsec-build-info { color: #6b778c; font-size: 14px; background: #f4f5f7; padding: 8px 16px; border-radius: 20px; }\n" +
+               "/* Header - AUI aligned */\n" +
+               ".devsec-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid #dfe1e6; }\n" +
+               ".devsec-header h2 { margin: 0; font-size: 24px; font-weight: 500; color: #172b4d; }\n" +
+               ".devsec-build-info { color: #5e6c84; font-size: 13px; background: #f4f5f7; padding: 6px 12px; border-radius: 3px; }\n" +
                "\n" +
-               "/* Summary Cards */\n" +
-               ".devsec-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px; margin: 24px 0 32px 0; }\n" +
-               ".devsec-summary-card { padding: 20px; border-radius: 12px; text-align: center; transition: transform 0.2s, box-shadow 0.2s; cursor: default; position: relative; overflow: hidden; }\n" +
-               ".devsec-summary-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }\n" +
-               ".devsec-summary-card .devsec-count { font-size: 36px; font-weight: 700; line-height: 1.2; }\n" +
-               ".devsec-summary-card .devsec-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 8px; font-weight: 600; opacity: 0.9; }\n" +
-               ".devsec-critical { background: linear-gradient(135deg, #ff4757 0%, #c0392b 100%); color: white; }\n" +
-               ".devsec-high { background: linear-gradient(135deg, #ff6b35 0%, #e55039 100%); color: white; }\n" +
-               ".devsec-medium { background: linear-gradient(135deg, #ffc048 0%, #f39c12 100%); color: #1a1a2e; }\n" +
-               ".devsec-low { background: linear-gradient(135deg, #26de81 0%, #20bf6b 100%); color: white; }\n" +
-               ".devsec-info { background: linear-gradient(135deg, #54a0ff 0%, #2e86de 100%); color: white; }\n" +
-               ".devsec-total { background: linear-gradient(135deg, #576574 0%, #222f3e 100%); color: white; }\n" +
+               "/* Summary Cards - AUI aligned */\n" +
+               ".devsec-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin: 20px 0 28px 0; }\n" +
+               ".devsec-summary-card { padding: 16px; border-radius: 3px; text-align: center; border-left: 4px solid; background: white; box-shadow: 0 1px 1px rgba(9,30,66,0.25), 0 0 1px rgba(9,30,66,0.31); }\n" +
+               ".devsec-summary-card .devsec-count { font-size: 28px; font-weight: 600; line-height: 1.2; }\n" +
+               ".devsec-summary-card .devsec-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 6px; font-weight: 500; }\n" +
+               ".devsec-critical { background: #ffebe6; border-left-color: #de350b; }\n" +
+               ".devsec-critical .devsec-count, .devsec-critical .devsec-label { color: #de350b; }\n" +
+               ".devsec-high { background: #fff4e6; border-left-color: #ff8b00; }\n" +
+               ".devsec-high .devsec-count, .devsec-high .devsec-label { color: #ff8b00; }\n" +
+               ".devsec-medium { background: #fffae6; border-left-color: #ff991f; }\n" +
+               ".devsec-medium .devsec-count, .devsec-medium .devsec-label { color: #974f0c; }\n" +
+               ".devsec-low { background: #e3fcef; border-left-color: #00875a; }\n" +
+               ".devsec-low .devsec-count, .devsec-low .devsec-label { color: #006644; }\n" +
+               ".devsec-info { background: #deebff; border-left-color: #0052cc; }\n" +
+               ".devsec-info .devsec-count, .devsec-info .devsec-label { color: #0747a6; }\n" +
+               ".devsec-total { background: #f4f5f7; border-left-color: #5e6c84; }\n" +
+               ".devsec-total .devsec-count, .devsec-total .devsec-label { color: #172b4d; }\n" +
                "\n" +
-               "/* Scanners section */\n" +
-               ".devsec-scanners { margin: 24px 0; padding: 16px 20px; background: #f8f9fa; border-radius: 8px; border-left: 4px solid #0052cc; }\n" +
-               ".devsec-scanners strong { color: #172b4d; }\n" +
-               ".devsec-scanners .aui-lozenge { margin-left: 8px; background: #0052cc; color: white; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 500; }\n" +
+               "/* Scanners section - AUI aligned */\n" +
+               ".devsec-scanners { margin: 20px 0; padding: 12px 16px; background: #f4f5f7; border-radius: 3px; border-left: 3px solid #0052cc; }\n" +
+               ".devsec-scanners strong { color: #172b4d; font-weight: 500; }\n" +
+               ".devsec-scanners .aui-lozenge { margin-left: 8px; background: #0052cc; color: white; padding: 2px 8px; border-radius: 3px; font-size: 11px; font-weight: 700; text-transform: uppercase; }\n" +
                "\n" +
-               "/* Findings Table */\n" +
-               ".devsec-findings-section { margin-top: 32px; }\n" +
-               ".devsec-findings-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }\n" +
-               ".devsec-findings-header h3 { font-size: 18px; font-weight: 600; color: #172b4d; margin: 0; display: flex; align-items: center; gap: 8px; }\n" +
-               ".devsec-findings-header h3::before { content: '\\26A0'; }\n" +
-               ".devsec-findings-table { width: 100%; border-collapse: separate; border-spacing: 0; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }\n" +
-               ".devsec-findings-table thead { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }\n" +
-               ".devsec-findings-table th { padding: 14px 16px; text-align: left; font-weight: 600; color: white; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }\n" +
-               ".devsec-findings-table td { padding: 16px; vertical-align: top; border-bottom: 1px solid #e9ecef; background: white; }\n" +
-               ".devsec-findings-table tbody tr:hover td { background: #f8f9ff; }\n" +
+               "/* Findings Table - AUI aligned */\n" +
+               ".devsec-findings-section { margin-top: 24px; }\n" +
+               ".devsec-findings-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }\n" +
+               ".devsec-findings-header h3 { font-size: 16px; font-weight: 500; color: #172b4d; margin: 0; }\n" +
+               ".devsec-findings-table { width: 100%; border-collapse: collapse; border: 1px solid #dfe1e6; }\n" +
+               ".devsec-findings-table thead { background: #f4f5f7; }\n" +
+               ".devsec-findings-table th { padding: 10px 12px; text-align: left; font-weight: 600; color: #5e6c84; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 2px solid #dfe1e6; }\n" +
+               ".devsec-findings-table td { padding: 12px; vertical-align: top; border-bottom: 1px solid #ebecf0; background: white; }\n" +
+               ".devsec-findings-table tbody tr:hover td { background: #fafbfc; }\n" +
                ".devsec-findings-table tbody tr:last-child td { border-bottom: none; }\n" +
                "\n" +
-               "/* Severity badges */\n" +
-               ".devsec-severity-badge { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 20px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }\n" +
-               ".devsec-severity-critical { background: #ff4757; color: white; }\n" +
-               ".devsec-severity-high { background: #ff6b35; color: white; }\n" +
-               ".devsec-severity-medium { background: #ffc048; color: #1a1a2e; }\n" +
-               ".devsec-severity-low { background: #26de81; color: white; }\n" +
-               ".devsec-severity-info { background: #54a0ff; color: white; }\n" +
+               "/* Severity badges - AUI lozenge style */\n" +
+               ".devsec-severity-badge { display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: 11px; font-weight: 700; text-transform: uppercase; }\n" +
+               ".devsec-severity-critical { background: #de350b; color: white; }\n" +
+               ".devsec-severity-high { background: #ff8b00; color: white; }\n" +
+               ".devsec-severity-medium { background: #ff991f; color: #172b4d; }\n" +
+               ".devsec-severity-low { background: #00875a; color: white; }\n" +
+               ".devsec-severity-info { background: #0052cc; color: white; }\n" +
                "\n" +
                "/* Finding details */\n" +
-               ".devsec-finding-title { font-weight: 600; color: #172b4d; margin-bottom: 4px; }\n" +
-               ".devsec-description { color: #6b778c; font-size: 13px; line-height: 1.5; margin-top: 6px; }\n" +
-               ".devsec-location { font-family: 'SF Mono', Monaco, 'Courier New', monospace; font-size: 12px; color: #5243aa; background: #f4f5f7; padding: 4px 8px; border-radius: 4px; word-break: break-all; }\n" +
-               ".devsec-rule { font-family: 'SF Mono', Monaco, 'Courier New', monospace; font-size: 12px; color: #0052cc; background: #deebff; padding: 4px 8px; border-radius: 4px; }\n" +
-               ".devsec-scanner-name { font-size: 13px; color: #505f79; }\n" +
+               ".devsec-finding-title { font-weight: 500; color: #172b4d; margin-bottom: 4px; }\n" +
+               ".devsec-description { color: #5e6c84; font-size: 12px; line-height: 1.5; margin-top: 4px; }\n" +
+               ".devsec-location { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 11px; color: #403294; background: #f4f5f7; padding: 2px 6px; border-radius: 3px; word-break: break-all; }\n" +
+               ".devsec-rule { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 11px; color: #0052cc; background: #deebff; padding: 2px 6px; border-radius: 3px; }\n" +
+               ".devsec-scanner-name { font-size: 12px; color: #5e6c84; }\n" +
                "\n" +
                "/* Success message */\n" +
-               ".devsec-success { text-align: center; padding: 48px 24px; }\n" +
-               ".devsec-success-icon { font-size: 64px; margin-bottom: 16px; }\n" +
-               ".devsec-success h3 { color: #00875a; font-size: 24px; margin-bottom: 8px; }\n" +
-               ".devsec-success p { color: #6b778c; font-size: 16px; }\n" +
+               ".devsec-success { text-align: center; padding: 40px 20px; }\n" +
+               ".devsec-success-icon { font-size: 48px; margin-bottom: 12px; }\n" +
+               ".devsec-success h3 { color: #006644; font-size: 20px; font-weight: 500; margin-bottom: 8px; }\n" +
+               ".devsec-success p { color: #5e6c84; font-size: 14px; }\n" +
                "\n" +
                "/* Back button */\n" +
-               ".devsec-back-link { display: inline-flex; align-items: center; gap: 8px; color: #0052cc; text-decoration: none; font-weight: 500; padding: 10px 20px; border-radius: 6px; transition: background 0.2s; }\n" +
+               ".devsec-back-link { display: inline-flex; align-items: center; gap: 6px; color: #0052cc; text-decoration: none; font-weight: 500; font-size: 14px; padding: 8px 12px; border-radius: 3px; transition: background 0.2s; }\n" +
                ".devsec-back-link:hover { background: #deebff; text-decoration: none; }\n" +
                "\n" +
-               "/* Legacy lozenge overrides */\n" +
-               ".aui-lozenge-error { background: #ff4757 !important; color: white !important; }\n" +
-               ".aui-lozenge-moved { background: #ff6b35 !important; color: white !important; }\n" +
-               ".aui-lozenge-current { background: #ffc048 !important; color: #1a1a2e !important; }\n" +
-               ".aui-lozenge-success { background: #26de81 !important; color: white !important; }\n";
+               "/* AUI lozenge overrides for consistency */\n" +
+               ".aui-lozenge-error { background: #de350b !important; color: white !important; }\n" +
+               ".aui-lozenge-moved { background: #ff8b00 !important; color: white !important; }\n" +
+               ".aui-lozenge-current { background: #ff991f !important; color: #172b4d !important; }\n" +
+               ".aui-lozenge-success { background: #00875a !important; color: white !important; }\n";
     }
 
     private String getJiraStyles() {
-        return "\n/* Jira Integration Styles */\n" +
+        return "\n/* Jira Integration Styles - AUI aligned */\n" +
                ".jira-cell { vertical-align: middle !important; }\n" +
                ".jira-status-container { display: flex; align-items: center; gap: 8px; }\n" +
                ".jira-issue-link { display: flex; flex-direction: column; gap: 2px; text-decoration: none; }\n" +
                ".jira-issue-link:hover { text-decoration: none; }\n" +
-               ".jira-badge { display: inline-block; padding: 4px 8px; border-radius: 3px; font-size: 11px; font-weight: 600; }\n" +
+               ".jira-badge { display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: 11px; font-weight: 700; text-transform: uppercase; }\n" +
                ".jira-badge-new { background: #0052cc; color: white; }\n" +
-               ".jira-badge-progress { background: #ffc400; color: #172b4d; }\n" +
+               ".jira-badge-progress { background: #ff991f; color: #172b4d; }\n" +
                ".jira-badge-done { background: #00875a; color: white; }\n" +
-               ".jira-status { font-size: 11px; color: #6b778c; }\n" +
-               ".jira-refresh-btn { background: none; border: none; cursor: pointer; padding: 4px; border-radius: 3px; }\n" +
-               ".jira-refresh-btn:hover { background: #f4f5f7; }\n" +
-               ".jira-create-btn { font-size: 12px; padding: 6px 12px; }\n" +
-               "\n/* Jira Dialog */\n" +
-               ".jira-dialog-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 9999; display: none; }\n" +
+               ".jira-status { font-size: 11px; color: #5e6c84; }\n" +
+               ".jira-refresh-btn { background: none; border: 1px solid #dfe1e6; cursor: pointer; padding: 4px 6px; border-radius: 3px; color: #5e6c84; }\n" +
+               ".jira-refresh-btn:hover { background: #f4f5f7; border-color: #c1c7d0; }\n" +
+               ".jira-create-btn { font-size: 11px; padding: 4px 10px; }\n" +
+               "\n/* Jira Dialog - AUI aligned */\n" +
+               ".jira-dialog-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(9,30,66,0.54); z-index: 9999; display: none; }\n" +
                ".jira-dialog-overlay.active { display: flex; justify-content: center; align-items: center; }\n" +
-               ".jira-dialog { background: white; border-radius: 8px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); width: 480px; max-width: 90%; }\n" +
-               ".jira-dialog-header { padding: 20px 24px; border-bottom: 1px solid #e1e4e8; display: flex; justify-content: space-between; align-items: center; }\n" +
-               ".jira-dialog-header h3 { margin: 0; font-size: 20px; color: #172b4d; }\n" +
-               ".jira-dialog-close { background: none; border: none; font-size: 24px; cursor: pointer; color: #6b778c; }\n" +
-               ".jira-dialog-close:hover { color: #172b4d; }\n" +
-               ".jira-dialog-body { padding: 24px; }\n" +
-               ".jira-dialog-field { margin-bottom: 20px; }\n" +
-               ".jira-dialog-field label { display: block; font-weight: 600; color: #172b4d; margin-bottom: 8px; }\n" +
-               ".jira-dialog-field select { width: 100%; padding: 10px 12px; border: 2px solid #dfe1e6; border-radius: 4px; font-size: 14px; }\n" +
-               ".jira-dialog-field select:focus { border-color: #0052cc; outline: none; }\n" +
-               ".jira-dialog-footer { padding: 16px 24px; border-top: 1px solid #e1e4e8; display: flex; justify-content: flex-end; gap: 12px; }\n" +
-               ".jira-dialog-footer button { padding: 10px 20px; border-radius: 4px; font-size: 14px; font-weight: 500; cursor: pointer; }\n" +
-               ".jira-dialog-cancel { background: #f4f5f7; border: none; color: #172b4d; }\n" +
-               ".jira-dialog-cancel:hover { background: #ebecf0; }\n" +
-               ".jira-dialog-submit { background: #0052cc; border: none; color: white; }\n" +
-               ".jira-dialog-submit:hover { background: #0747a6; }\n" +
-               ".jira-dialog-submit:disabled { background: #a5adba; cursor: not-allowed; }\n";
+               ".jira-dialog { background: white; border-radius: 3px; box-shadow: 0 0 0 1px rgba(9,30,66,0.08), 0 2px 1px rgba(9,30,66,0.08), 0 0 20px -6px rgba(9,30,66,0.31); width: 480px; max-width: 90%; }\n" +
+               ".jira-dialog-header { padding: 16px 20px; border-bottom: 1px solid #dfe1e6; display: flex; justify-content: space-between; align-items: center; }\n" +
+               ".jira-dialog-header h3 { margin: 0; font-size: 20px; font-weight: 500; color: #172b4d; }\n" +
+               ".jira-dialog-close { background: none; border: none; font-size: 20px; cursor: pointer; color: #5e6c84; padding: 4px 8px; border-radius: 3px; }\n" +
+               ".jira-dialog-close:hover { background: #f4f5f7; color: #172b4d; }\n" +
+               ".jira-dialog-body { padding: 20px; }\n" +
+               ".jira-dialog-field { margin-bottom: 16px; }\n" +
+               ".jira-dialog-field label { display: block; font-weight: 600; font-size: 12px; color: #5e6c84; margin-bottom: 6px; text-transform: uppercase; }\n" +
+               ".jira-dialog-field select { width: 100%; padding: 8px 10px; border: 2px solid #dfe1e6; border-radius: 3px; font-size: 14px; background: white; }\n" +
+               ".jira-dialog-field select:focus { border-color: #4c9aff; outline: none; }\n" +
+               ".jira-dialog-footer { padding: 12px 20px; border-top: 1px solid #dfe1e6; display: flex; justify-content: flex-end; gap: 8px; background: #f4f5f7; }\n" +
+               ".jira-dialog-footer button { padding: 8px 16px; border-radius: 3px; font-size: 14px; font-weight: 500; cursor: pointer; border: none; }\n" +
+               ".jira-dialog-cancel { background: transparent; color: #5e6c84; }\n" +
+               ".jira-dialog-cancel:hover { background: rgba(9,30,66,0.08); }\n" +
+               ".jira-dialog-submit { background: #0052cc; color: white; }\n" +
+               ".jira-dialog-submit:hover { background: #0065ff; }\n" +
+               ".jira-dialog-submit:disabled { background: #c1c7d0; cursor: not-allowed; }\n";
     }
 
     private String getJiraDialogHtml() {
