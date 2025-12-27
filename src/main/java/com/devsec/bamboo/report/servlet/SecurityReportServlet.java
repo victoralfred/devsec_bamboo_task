@@ -1,10 +1,26 @@
 package com.devsec.bamboo.report.servlet;
 
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.util.Collections;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.atlassian.bamboo.plan.PlanKeys;
 import com.atlassian.bamboo.plan.PlanResultKey;
 import com.atlassian.bamboo.resultsummary.ResultsSummary;
 import com.atlassian.bamboo.resultsummary.ResultsSummaryManager;
+import com.atlassian.bamboo.security.BambooPermissionManager;
+import com.atlassian.bamboo.security.acegi.acls.BambooPermission;
+import com.atlassian.bamboo.user.BambooAuthenticationContext;
 import com.atlassian.sal.api.component.ComponentLocator;
+import com.atlassian.user.User;
 import com.devsec.bamboo.jira.model.JiraCachedStatus;
 import com.devsec.bamboo.jira.model.JiraIssueMapping;
 import com.devsec.bamboo.jira.model.JiraIssueType;
@@ -17,16 +33,10 @@ import com.devsec.bamboo.report.model.SeveritySummary;
 import com.devsec.bamboo.report.storage.DevSecReportStorageService;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import java.io.IOException;
-import java.io.PrintWriter;
-import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * Servlet for displaying the DevSec security report.
@@ -42,9 +52,78 @@ public class SecurityReportServlet extends HttpServlet {
     private volatile ResultsSummaryManager resultsSummaryManager;
     private volatile JiraIntegrationService jiraService;
     private volatile JiraMappingStorageService jiraMappingStorage;
+    private volatile BambooAuthenticationContext authenticationContext;
+    private volatile BambooPermissionManager permissionManager;
 
     public SecurityReportServlet() {
         // Default constructor required for servlet instantiation
+    }
+
+    private BambooAuthenticationContext getAuthenticationContext() {
+        if (authenticationContext == null) {
+            synchronized (this) {
+                if (authenticationContext == null) {
+                    authenticationContext = ComponentLocator.getComponent(BambooAuthenticationContext.class);
+                }
+            }
+        }
+        return authenticationContext;
+    }
+
+    private BambooPermissionManager getPermissionManager() {
+        if (permissionManager == null) {
+            synchronized (this) {
+                if (permissionManager == null) {
+                    permissionManager = ComponentLocator.getComponent(BambooPermissionManager.class);
+                }
+            }
+        }
+        return permissionManager;
+    }
+
+    /**
+     * Checks if user is authenticated and has permission to view the build.
+     * Returns true if access is allowed, false if denied (and response is already sent).
+     */
+    private boolean checkAuthentication(HttpServletRequest request, HttpServletResponse response,
+                                         ResultsSummary resultsSummary) throws IOException {
+        BambooAuthenticationContext authContext = getAuthenticationContext();
+
+        if (authContext == null) {
+            log.warn("Authentication context not available");
+            response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Authentication service unavailable");
+            return false;
+        }
+
+        User user = authContext.getUser();
+
+        if (user == null) {
+            log.info("Unauthenticated access attempt to security report");
+            // Redirect to login page
+            String loginUrl = request.getContextPath() + "/userlogin!default.action?os_destination=" +
+                    java.net.URLEncoder.encode(request.getRequestURI() + "?" + request.getQueryString(), "UTF-8");
+            response.sendRedirect(loginUrl);
+            return false;
+        }
+
+        // Check if user has permission to view this build
+        if (resultsSummary != null) {
+            BambooPermissionManager permMgr = getPermissionManager();
+            if (permMgr != null) {
+                boolean hasPermission = permMgr.hasPermission(
+                        user.getName(),
+                        BambooPermission.READ,
+                        resultsSummary.getImmutablePlan());
+
+                if (!hasPermission) {
+                    log.warn("User {} denied access to build {}", user.getName(), resultsSummary.getPlanResultKey());
+                    response.sendError(HttpServletResponse.SC_FORBIDDEN, "You do not have permission to view this build");
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     private DevSecReportStorageService getReportStorage() {
@@ -111,6 +190,11 @@ public class SecurityReportServlet extends HttpServlet {
                 return;
             }
 
+            // Check authentication and authorization
+            if (!checkAuthentication(request, response, resultsSummary)) {
+                return; // Response already sent by checkAuthentication
+            }
+
             DevSecReport report = getReportStorage().getReport(resultsSummary);
             if (report == null) {
                 renderNoReport(request, response, buildKey);
@@ -127,8 +211,14 @@ public class SecurityReportServlet extends HttpServlet {
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        String action = request.getParameter("action");
         response.setContentType("application/json;charset=UTF-8");
+
+        // Check authentication for POST requests (Jira operations require auth)
+        if (!checkAuthenticationForPost(request, response)) {
+            return;
+        }
+
+        String action = request.getParameter("action");
 
         if (action == null) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
@@ -159,6 +249,30 @@ public class SecurityReportServlet extends HttpServlet {
             response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
             response.getWriter().write("{\"error\":\"" + escapeJson(e.getMessage()) + "\"}");
         }
+    }
+
+    /**
+     * Checks authentication for POST requests (JSON response).
+     */
+    private boolean checkAuthenticationForPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        BambooAuthenticationContext authContext = getAuthenticationContext();
+
+        if (authContext == null) {
+            response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+            response.getWriter().write("{\"error\":\"Authentication service unavailable\"}");
+            return false;
+        }
+
+        User user = authContext.getUser();
+
+        if (user == null) {
+            log.info("Unauthenticated POST attempt to security report servlet");
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.getWriter().write("{\"error\":\"Authentication required\"}");
+            return false;
+        }
+
+        return true;
     }
 
     private void handleGetJiraProjects(HttpServletResponse response) throws IOException {

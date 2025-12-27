@@ -210,6 +210,7 @@
                             org.tukaani.xz.*;resolution:="optional",
                             org.objectweb.asm.*;resolution:="optional",
                             com.atlassian.applinks.*;resolution:="optional",
+                            com.atlassian.bamboo.ww2.aware.*,
                             *,
                         </Import-Package>
                         <Spring-Context>*</Spring-Context>
