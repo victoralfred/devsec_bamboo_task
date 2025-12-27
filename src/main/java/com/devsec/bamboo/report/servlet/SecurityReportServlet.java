@@ -475,10 +475,10 @@ public class SecurityReportServlet extends HttpServlet {
         List<String> scanners = report.getScannersRunList();
         if (!scanners.isEmpty()) {
             out.println("<div class=\"devsec-scanners\">");
-            out.println("<strong>Scanners:</strong> ");
-            for (int i = 0; i < scanners.size(); i++) {
-                if (i > 0) out.print(", ");
-                out.print("<span class=\"aui-lozenge\">" + escapeHtml(scanners.get(i)) + "</span>");
+            out.println("<span class=\"aui-icon aui-icon-small aui-iconfont-devtools-task-in-progress\"></span>");
+            out.println("<span class=\"devsec-scanners-label\">Scanners executed:</span>");
+            for (String scanner : scanners) {
+                out.print("<span class=\"devsec-scanner-tag\">" + escapeHtml(scanner) + "</span>");
             }
             out.println("</div>");
         }
@@ -552,9 +552,9 @@ public class SecurityReportServlet extends HttpServlet {
             out.println("</tbody></table>");
             out.println("</div>");
         } else {
-            out.println("<div class=\"devsec-success\">");
-            out.println("<div class=\"devsec-success-icon\">✅</div>");
-            out.println("<h3>No Security Findings!</h3>");
+            out.println("<div class=\"aui-message aui-message-success devsec-success-message\">");
+            out.println("<span class=\"aui-icon aui-icon-small aui-iconfont-approve\"></span>");
+            out.println("<p class=\"title\">No Security Findings</p>");
             out.println("<p>The security scan completed successfully without detecting any issues.</p>");
             out.println("</div>");
         }
@@ -660,18 +660,19 @@ public class SecurityReportServlet extends HttpServlet {
                ".devsec-total .devsec-count, .devsec-total .devsec-label { color: #172b4d; }\n" +
                "\n" +
                "/* Scanners section - AUI aligned */\n" +
-               ".devsec-scanners { margin: 20px 0; padding: 12px 16px; background: #f4f5f7; border-radius: 3px; border-left: 3px solid #0052cc; }\n" +
-               ".devsec-scanners strong { color: #172b4d; font-weight: 500; }\n" +
-               ".devsec-scanners .aui-lozenge { margin-left: 8px; background: #0052cc; color: white; padding: 2px 8px; border-radius: 3px; font-size: 11px; font-weight: 700; text-transform: uppercase; }\n" +
+               ".devsec-scanners { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 20px 0; padding: 12px 16px; background: #f4f5f7; border-radius: 3px; border-left: 3px solid #0052cc; }\n" +
+               ".devsec-scanners .aui-icon { color: #0052cc; }\n" +
+               ".devsec-scanners-label { color: #172b4d; font-weight: 500; font-size: 13px; }\n" +
+               ".devsec-scanner-tag { background: #0052cc; color: white; padding: 2px 8px; border-radius: 3px; font-size: 11px; font-weight: 600; text-transform: uppercase; }\n" +
                "\n" +
                "/* Findings Table - AUI aligned */\n" +
-               ".devsec-findings-section { margin-top: 24px; }\n" +
-               ".devsec-findings-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }\n" +
-               ".devsec-findings-header h3 { font-size: 16px; font-weight: 500; color: #172b4d; margin: 0; }\n" +
-               ".devsec-findings-table { width: 100%; border-collapse: collapse; border: 1px solid #dfe1e6; }\n" +
+               ".devsec-findings-section { margin-top: 28px; }\n" +
+               ".devsec-findings-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #dfe1e6; }\n" +
+               ".devsec-findings-header h3 { font-size: 16px; font-weight: 600; color: #172b4d; margin: 0; }\n" +
+               ".devsec-findings-table { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid #dfe1e6; border-radius: 3px; overflow: hidden; }\n" +
                ".devsec-findings-table thead { background: #f4f5f7; }\n" +
-               ".devsec-findings-table th { padding: 10px 12px; text-align: left; font-weight: 600; color: #5e6c84; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 2px solid #dfe1e6; }\n" +
-               ".devsec-findings-table td { padding: 12px; vertical-align: top; border-bottom: 1px solid #ebecf0; background: white; }\n" +
+               ".devsec-findings-table th { padding: 12px 16px; text-align: left; font-weight: 600; color: #5e6c84; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 2px solid #dfe1e6; }\n" +
+               ".devsec-findings-table td { padding: 14px 16px; vertical-align: top; border-bottom: 1px solid #ebecf0; background: white; }\n" +
                ".devsec-findings-table tbody tr:hover td { background: #fafbfc; }\n" +
                ".devsec-findings-table tbody tr:last-child td { border-bottom: none; }\n" +
                "\n" +
@@ -690,11 +691,9 @@ public class SecurityReportServlet extends HttpServlet {
                ".devsec-rule { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 11px; color: #0052cc; background: #deebff; padding: 2px 6px; border-radius: 3px; }\n" +
                ".devsec-scanner-name { font-size: 12px; color: #5e6c84; }\n" +
                "\n" +
-               "/* Success message */\n" +
-               ".devsec-success { text-align: center; padding: 40px 20px; }\n" +
-               ".devsec-success-icon { font-size: 48px; margin-bottom: 12px; }\n" +
-               ".devsec-success h3 { color: #006644; font-size: 20px; font-weight: 500; margin-bottom: 8px; }\n" +
-               ".devsec-success p { color: #5e6c84; font-size: 14px; }\n" +
+               "/* Success message - AUI message style */\n" +
+               ".devsec-success-message { margin: 24px 0; padding: 16px 20px; }\n" +
+               ".devsec-success-message .title { font-weight: 600; margin-bottom: 4px; }\n" +
                "\n" +
                "/* Back button */\n" +
                ".devsec-back-link { display: inline-flex; align-items: center; gap: 6px; color: #0052cc; text-decoration: none; font-weight: 500; font-size: 14px; padding: 8px 12px; border-radius: 3px; transition: background 0.2s; }\n" +
@@ -718,9 +717,9 @@ public class SecurityReportServlet extends HttpServlet {
                ".jira-badge-progress { background: #ff991f; color: #172b4d; }\n" +
                ".jira-badge-done { background: #00875a; color: white; }\n" +
                ".jira-status { font-size: 11px; color: #5e6c84; }\n" +
-               ".jira-refresh-btn { background: none; border: 1px solid #dfe1e6; cursor: pointer; padding: 4px 6px; border-radius: 3px; color: #5e6c84; }\n" +
-               ".jira-refresh-btn:hover { background: #f4f5f7; border-color: #c1c7d0; }\n" +
-               ".jira-create-btn { font-size: 11px; padding: 4px 10px; }\n" +
+               ".jira-refresh-btn { background: white; border: 1px solid #dfe1e6; cursor: pointer; padding: 4px 6px; border-radius: 3px; color: #5e6c84; transition: all 0.1s; }\n" +
+               ".jira-refresh-btn:hover { background: #f4f5f7; border-color: #b3bac5; color: #172b4d; }\n" +
+               ".jira-create-btn { font-size: 12px !important; padding: 6px 12px !important; font-weight: 500; }\n" +
                "\n/* Jira Dialog - AUI aligned */\n" +
                ".jira-dialog-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(9,30,66,0.54); z-index: 9999; display: none; }\n" +
                ".jira-dialog-overlay.active { display: flex; justify-content: center; align-items: center; }\n" +
